@@ -232,7 +232,7 @@ suspended mid-checkout is refused.
 | Defects | VA-01..VA-07 confirmed and fixed, VA-08 partly confirmed and fixed, M12-A01 found and fixed; each with a regression test (`tests/integration/m12-audit.test.ts`, `tests/unit/m12-audit.test.ts`, `tests/e2e/admin-portal.spec.ts`) |
 | Git | release code `39eff03`; `main` = `d78cd50` (fast-forward, no force); `backend/development` = `backend/m12-audit-fixes` (this docs commit) |
 | CI | `main`: https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45933944221 (green); release branch: https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45103950272 (green; smoke 70/0, browser 39 passed / 22 visual skipped, visual 22/22 identical) |
-| Deployed URLs | **none**: no staging or production deployment exists. Nothing was deployed by any other means |
+| Deployed URLs | **Staging (Preview) READY (2026-11-28):** https://velora-valley-store-pjd9k3x99-devarchith-s-projects.vercel.app (`dpl_` GjUBvwRgnEuztmcCUkiFDSUtEGG3, code `cb07595`, behind Vercel Authentication: unauthenticated requests get 302 to Vercel SSO). **Production: none live.** The project's first CLI deploy (`dpl_7B4GyrCskUYnDxCg6RahMPzbGeN5`) was auto-targeted to Production by Vercel (a new project's first deployment); the build's env gate refused it (`CRON_SECRET` not set in Production) so it is in state ERROR, serves nothing, and no database was written (builds are DB-free) |
 | Staging DB | `velora-staging`: migrated (15), schema diff clean, seeded catalogue, staging owner created |
 | Production DB | `velora-production`: separate, empty, not migrated (production migrations are owner-run) |
 | Payments | `PAYMENT_MODE=request_only` everywhere; no Razorpay keys exist (test or live); live payments disabled |
@@ -241,8 +241,10 @@ suspended mid-checkout is refused.
 | Migration rehearsal (2026-11-26) | **passed** (`npm run db:baseline-rehearsal`, disposable): fresh deploy of all 15 migrations, schema diff none; a bad legacy value stops the release with the table untouched; `resolve --rolled-back` + redeploy recovers |
 
 Not done, and why (exact blockers, in order):
-1. **Staging deploy** — refused by the `.claude/settings.json` deny (change above). Staging acceptance (storefront,
-   `/admin` roles, health, checkout, mobile) and the restore drill run immediately after it.
+1. **Staging acceptance** — staging is deployed (above). Automated checks are pending: the deployment is behind
+   Vercel Authentication, CLI 54.5 has no `vercel curl`, and the Vercel MCP connection needs the owner to approve team
+   access (`authorize_team_access` link) before it can fetch protected URLs. Storefront, `/admin` roles, health,
+   checkout and mobile checks run as soon as access is granted.
 2. **Razorpay TEST run** — needs the owner's Razorpay test key id, key secret and webhook secret in Preview env.
 3. **Production** — needs, from the owner/accountant: email provider + sender domain (`SMTP_URL`, `EMAIL_FROM`), GST
    rates per HSN and `SELLER_GSTIN`, opening stock counts, shipping rules, the owner's admin email; then Neon PITR /
