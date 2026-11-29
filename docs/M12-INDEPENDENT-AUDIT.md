@@ -250,6 +250,32 @@ Not done, and why (exact blockers, in order):
    rates per HSN and `SELLER_GSTIN`, opening stock counts, shipping rules, the owner's admin email; then Neon PITR /
    backup plan on the production project, owner-run production migrations, `admin:bootstrap`, and a passed staging run.
 
+## Production readiness checklist (2026-11-28) — production NOT deployed
+Each mandatory check from the M12 brief, with its state. "Owner" means the step needs the owner's account, data or
+decision; the agent must not invent it. Production stays undeployed until every row is done.
+
+| Check | State | Evidence / exact next step |
+|---|---|---|
+| Isolated production database | **done** | `velora-production` (Neon, ap-southeast-1) is its own Neon project, connected to the Production scope only; `NEON_PROJECT_ID` differs from staging. Empty, not migrated |
+| Backups / point-in-time restore | **blocked (owner)** | Neon Free keeps only a short restore history. Owner upgrades the production Neon project to a plan with PITR before launch |
+| Restore / rollback drill | **done (rehearsal)** | `npm run db:restore-drill` passed 2026-11-26 on disposable Postgres 16 (36 tables, 85 rows, checksums equal). Production RTO = provider restore time |
+| Migration rehearsal | **done** | `npm run db:baseline-rehearsal` passed 2026-11-26: 15 migrations, no drift, failed-release recovery verified |
+| Production migrations | **blocked (owner)** | Owner runs the guarded production migrate command (denied to the agent by repository rules) after PITR is on |
+| Owner authentication | **blocked (owner)** | Owner supplies the admin email and runs `admin:bootstrap`, choosing the password themselves |
+| Inventory counts | **blocked (owner)** | Opening stock per variant from the business |
+| Shipping rules | **blocked (owner)** | Serviceable pincodes and fees from the business |
+| GST | **blocked (owner/accountant)** | `SELLER_GSTIN` and accountant-approved rates per HSN |
+| Email / OTP | **blocked (owner)** | `SMTP_URL` + `EMAIL_FROM` on a verified sender domain; until then `CUSTOMER_OTP_MODE=off`, `NOTIFY_MODE=off` (customer sign-in and order emails off) |
+| Scheduled jobs | **blocked (owner)** | Crons are defined in `vercel.json`; Production has no `CRON_SECRET` (24+ random chars, Production scope). The env gate refused the 2026-11-28 production-targeted build for exactly this reason |
+| Monitoring | **blocked (owner)** | `/api/health` probe exists in code; no external uptime monitor or alerting has been set up. Owner picks one and points it at `/api/health` |
+| Payment testing | **blocked (owner)** | `PAYMENT_MODE=request_only` everywhere; no Razorpay keys exist. Owner adds Razorpay **test** key id, secret and webhook secret to Preview for the staging TEST run; live keys only after that run passes |
+| Staging validation | **blocked (owner)** | Staging preview READY at `velora-valley-store-pjd9k3x99-devarchith-s-projects.vercel.app` but behind Vercel Authentication: the Vercel connection gets 403 and the browser pane gets the Vercel login page. Owner signs in in the agent's browser pane or approves an `authorize_team_access` link |
+| `main` promotion / existing site | **checked** | `main` = `d78cd50`; only docs differ from `backend/development`. Read-only GETs on 2026-11-28 to `velora-valley.vercel.app`: `/api/health` and `/account` still 404, so the owner's existing production site did not rebuild from `main`. No GitHub deployments or Vercel/Render check runs exist for `main` |
+
+Production deploy attempts: one. On 2026-11-28 the new project's first CLI deploy (`dpl_7B4GyrCskUYnDxCg6RahMPzbGeN5`)
+was auto-targeted to Production by Vercel; the env gate refused it (missing `CRON_SECRET`), so it is in state ERROR,
+serves nothing and wrote to no database. Every later deploy targets Preview.
+
 Remaining risks: Render auto-deploy skip handling (blocker 2 in "Launch blockers"); Neon Free on both databases has
 limited restore history until the production project is upgraded; customer OTP sign-in and order emails are off
 until the email provider is configured.
