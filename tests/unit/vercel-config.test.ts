@@ -35,9 +35,11 @@ describe("build never writes to the database (F01)", () => {
 
 describe("scheduled jobs (F13)", () => {
   const crons = vercel.crons ?? [];
-  it("expire, reconcile and outbox are scheduled at least every 15 minutes", () => {
+  // Every 15 minutes or less on Vercel Pro. The production project is on Hobby, which rejects schedules that run more than
+  // once a day, so daily is also accepted (RELEASE.md A7); go back to 15 minutes before online payments or emails go live.
+  it("expire, reconcile and outbox are scheduled every 15 minutes or, on the Hobby plan, daily", () => {
     expect(crons.map((c) => c.path).sort()).toEqual(["/api/internal/orders/expire", "/api/internal/outbox/process", "/api/internal/payments/reconcile"]);
-    for (const c of crons) expect(c.schedule, c.path).toMatch(/^(\*\/(5|10|15)|[\d,]+) \* \* \* \*$/);
+    for (const c of crons) expect(c.schedule, c.path).toMatch(/^((\*\/(5|10|15)|[\d,]+) \* \* \* \*|\d{1,2} \d{1,2} \* \* \*)$/);
   });
 
   it("every scheduled path is a GET route that requires the CRON_SECRET bearer", () => {

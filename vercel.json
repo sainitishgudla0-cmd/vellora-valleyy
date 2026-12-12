@@ -6,8 +6,8 @@
   "regions": ["sin1"],
   "git": { "deploymentEnabled": false },
   "crons": [
-    { "path": "/api/internal/orders/expire", "schedule": "*/15 * * * *" },
-    { "path": "/api/internal/payments/reconcile", "schedule": "7,22,37,52 * * * *" },
-    { "path": "/api/internal/outbox/process", "schedule": "*/10 * * * *" }
+    { "path": "/api/internal/orders/expire", "schedule": "0 21 * * *" },
+    { "path": "/api/internal/payments/reconcile", "schedule": "20 21 * * *" },
+    { "path": "/api/internal/outbox/process", "schedule": "40 21 * * *" }
   ]
 }
