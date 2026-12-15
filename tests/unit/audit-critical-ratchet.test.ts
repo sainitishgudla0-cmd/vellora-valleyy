@@ -17,7 +17,7 @@ function files(dir: string): string[] {
 }
 
 describe("critical audit ratchet", () => {
-  const sources = [...files(path.join(root, "src")), ...files(path.join(root, "scripts"))].map((f) => ({ f: path.relative(root, f), s: fs.readFileSync(f, "utf8") }));
+  const sources = [...files(path.join(root, "src")), ...files(path.join(root, "scripts"))].map((f) => ({ f: path.relative(root, f).split(path.sep).join("/"), s: fs.readFileSync(f, "utf8") }));
 
   it("no best-effort success audit for a critical action", () => {
     const offenders: string[] = [];

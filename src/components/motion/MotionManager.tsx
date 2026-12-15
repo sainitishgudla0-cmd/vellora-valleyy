@@ -15,12 +15,12 @@ import { gsap, ScrollTrigger, SplitText, prefersReducedMotion } from "@/lib/gsap
  * New nodes (client-rendered lists etc.) are picked up via a MutationObserver.
  */
 const FROM: Record<string, gsap.TweenVars> = {
-  up: { y: 48, opacity: 0 },
+  up: { y: 32, opacity: 0 },
   fade: { opacity: 0 },
-  scale: { scale: 0.88, opacity: 0 },
-  left: { x: -60, opacity: 0 },
-  right: { x: 60, opacity: 0 },
-  drop: { y: -40, rotate: -8, scale: 0.9, opacity: 0 },
+  scale: { scale: 0.94, opacity: 0 },
+  left: { x: -40, opacity: 0 },
+  right: { x: 40, opacity: 0 },
+  drop: { y: -28, rotate: -4, scale: 0.95, opacity: 0 },
 };
 
 export function MotionManager() {
@@ -42,7 +42,9 @@ export function MotionManager() {
           } else {
             reveals.forEach((el) => gsap.set(el, FROM[el.dataset.reveal || "up"] ?? FROM.up));
             ScrollTrigger.batch(reveals, {
-              start: "top 88%",
+              // one motion language for every reveal: short, decelerating, started early enough that content is in
+              // place before the visitor reaches it, even when scrolling fast
+              start: "top 94%",
               once: true,
               onEnter: (batch) =>
                 gsap.to(batch, {
@@ -51,8 +53,9 @@ export function MotionManager() {
                   rotate: (_i, el: HTMLElement) => Number(el.dataset.finalRotate ?? 0),
                   scale: 1,
                   opacity: 1,
-                  duration: 1.2,
-                  stagger: 0.09,
+                  duration: 0.8,
+                  ease: "power3.out",
+                  stagger: 0.06,
                   delay: (_i, el: HTMLElement) => Number(el.dataset.delay ?? 0),
                   overwrite: true,
                 }),
@@ -75,12 +78,12 @@ export function MotionManager() {
             onSplit(self) {
               el.style.visibility = "visible";
               return gsap.from(mode === "chars" ? self.chars : self.words, {
-                yPercent: 115,
-                rotate: mode === "chars" ? 6 : 3,
-                duration: 1.15,
-                stagger: mode === "chars" ? 0.025 : 0.06,
+                yPercent: 110,
+                duration: 0.85,
+                ease: "power3.out",
+                stagger: mode === "chars" ? 0.018 : 0.04,
                 delay: Number(el.dataset.delay ?? 0),
-                scrollTrigger: { trigger: el, start: "top 90%", once: true },
+                scrollTrigger: { trigger: el, start: "top 94%", once: true },
               });
             },
           });
@@ -142,14 +145,27 @@ export function MotionManager() {
     });
     mo.observe(document.body, { childList: true, subtree: true });
 
-    // refresh once fonts & images settle
+    // refresh once fonts & images settle, and whenever the page height changes afterwards (late images, the intro
+    // handing over, client lists). Debounced, and only for real height changes, so it never runs during plain scrolling.
     const refresh = () => ScrollTrigger.refresh();
     document.fonts?.ready.then(refresh);
     window.addEventListener("load", refresh);
+    let lastH = document.documentElement.scrollHeight;
+    let timer: number | undefined;
+    const ro = new ResizeObserver(() => {
+      const h = document.documentElement.scrollHeight;
+      if (Math.abs(h - lastH) < 2) return;
+      lastH = h;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, 250);
+    });
+    ro.observe(document.body);
 
     return () => {
       cancelAnimationFrame(raf);
       mo.disconnect();
+      ro.disconnect();
+      window.clearTimeout(timer);
       window.removeEventListener("load", refresh);
       splits.forEach((s) => s.revert());
       ctx.revert();

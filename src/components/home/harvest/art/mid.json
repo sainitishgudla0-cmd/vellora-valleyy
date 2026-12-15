@@ -1,0 +1,72 @@
+{
+  "ratio": 0.89302,
+  "layers": {
+    "cashews": {
+      "file": "mid-cashews.3290bac5.webp",
+      "w": 1920,
+      "h": 1446,
+      "top": 0.32744,
+      "height": 0.67256
+    },
+    "seeds": {
+      "file": "mid-seeds.e7dbf9a5.webp",
+      "w": 1920,
+      "h": 698,
+      "top": 0.67535,
+      "height": 0.32465
+    },
+    "raisins": {
+      "file": "mid-raisins.1a7036e5.webp",
+      "w": 1920,
+      "h": 578,
+      "top": 0.73116,
+      "height": 0.26884
+    },
+    "dates": {
+      "file": "mid-dates.a9255896.webp",
+      "w": 1920,
+      "h": 391,
+      "top": 0.81814,
+      "height": 0.18186
+    },
+    "chocolate": {
+      "file": "mid-chocolate.2f83e157.webp",
+      "w": 1920,
+      "h": 310,
+      "top": 0.85581,
+      "height": 0.14419
+    }
+  },
+  "packs": {
+    "premium-cashews": {
+      "cx": 0.5026,
+      "bottom": 0.26744,
+      "width": 0.28125,
+      "hill": 1
+    },
+    "roasted-super-seed-mix": {
+      "cx": 0.78906,
+      "bottom": 0.28605,
+      "width": 0.2474,
+      "hill": 1
+    },
+    "premium-black-raisins": {
+      "cx": 0.20833,
+      "bottom": 0.23023,
+      "width": 0.27083,
+      "hill": 2
+    },
+    "safawi-dates": {
+      "cx": 0.74479,
+      "bottom": 0.12326,
+      "width": 0.35156,
+      "hill": 3
+    },
+    "dates-chocolate": {
+      "cx": 0.28906,
+      "bottom": 0.07907,
+      "width": 0.40365,
+      "hill": 4
+    }
+  }
+}

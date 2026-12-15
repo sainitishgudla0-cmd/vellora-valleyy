@@ -287,7 +287,7 @@ export function CheckoutForm({ online, cod }: { online: boolean; cod: boolean })
         </Section>
       </div>
 
-      <aside className="lg:sticky lg:top-[100px] lg:self-start">
+      <aside className="lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:self-start">
         <Frame tone="sage" n={20} innerClassName="p-6">
           <h2 className="text-[34px] leading-none">Your order</h2>
           <ul className="mt-5 max-h-[320px] space-y-3 overflow-y-auto pr-1" data-lenis-prevent>

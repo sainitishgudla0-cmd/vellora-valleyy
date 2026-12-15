@@ -6,7 +6,7 @@ test("no horizontal overflow on key pages (desktop)", async ({ browser }) => {
   const ctx = await newContext(browser, DESKTOP);
   const page = await ctx.newPage();
   const errs = watchErrors(page, "desktop");
-  for (const path of ["/", "/shop", "/product/safawi-dates", "/our-story", "/quality", "/business", "/contact"]) {
+  for (const path of ["/", "/shop", "/product/safawi-dates", "/our-story", "/loyalty-points", "/quality", "/business", "/contact"]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await page.waitForTimeout(600);
     const ov = await overflowOf(page);
@@ -20,7 +20,7 @@ test("mobile (390px): no overflow, menu, submenu and filter drawer", async ({ br
   const ctx = await newContext(browser, MOBILE);
   const page = await ctx.newPage();
   const errs = watchErrors(page, "mobile");
-  for (const path of ["/", "/shop", "/product/premium-cashews", "/cart", "/checkout", "/our-story", "/quality", "/business", "/contact"]) {
+  for (const path of ["/", "/shop", "/product/premium-cashews", "/cart", "/checkout", "/our-story", "/loyalty-points", "/quality", "/business", "/contact"]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await page.waitForTimeout(700);
     expect((await overflowOf(page)).off, `overflow on ${path}`).toEqual([]);
@@ -43,7 +43,7 @@ test("mobile (390px): no overflow, menu, submenu and filter drawer", async ({ br
 test("tablet (768px): no overflow", async ({ browser }) => {
   const ctx = await newContext(browser, TABLET);
   const page = await ctx.newPage();
-  for (const path of ["/", "/shop", "/product/kimia-dates", "/checkout", "/our-story", "/quality", "/business"]) {
+  for (const path of ["/", "/shop", "/product/kimia-dates", "/checkout", "/our-story", "/loyalty-points", "/quality", "/business"]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await page.waitForTimeout(700);
     expect((await overflowOf(page)).off, `overflow on ${path}`).toEqual([]);

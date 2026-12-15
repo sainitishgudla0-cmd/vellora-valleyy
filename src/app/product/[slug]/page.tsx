@@ -93,9 +93,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {`All ${cat.short.toLowerCase()}`}
               </Link>
             </div>
-            <ul className="grid grid-cols-1 gap-5 min-[480px]:grid-cols-2 lg:grid-cols-4">
-              {related.map((p) => (
-                <li key={p.id} data-reveal="up">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-5 lg:grid-cols-4">
+              {related.map((p, i) => (
+                <li key={p.id} data-reveal="up" className={i === related.length - 1 && related.length % 2 === 1 ? "max-md:col-span-2 max-md:mx-auto max-md:w-[calc(50%-0.375rem)]" : undefined}>
                   <ProductCard product={p} />
                 </li>
               ))}

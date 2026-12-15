@@ -2,15 +2,18 @@
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 /**
  * Short brand intro on the first visit of a session (~1s). Skipped for
- * reduced-motion users and on repeat navigations.
+ * reduced-motion users and on repeat navigations, and on the homepage, which has its own opening sequence (IntroCards).
  */
 export function PageLoader() {
   const [show, setShow] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
+    if (pathname === "/") return;
     let seen = false;
     try {
       seen = sessionStorage.getItem("vv-intro") === "1";
@@ -21,6 +24,8 @@ export function PageLoader() {
     if (seen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     (window as unknown as { __vvIntro?: boolean }).__vvIntro = true;
     setShow(true);
+    // first landing only: later navigations never replay it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

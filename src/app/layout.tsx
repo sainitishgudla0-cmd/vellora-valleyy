@@ -1,14 +1,14 @@
+import { isListed } from "@/data/categories";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Bricolage_Grotesque, Caveat, DM_Mono, Fraunces } from "next/font/google";
 import "@/styles/globals.css";
 import { site } from "@/config/site";
 import { getProducts } from "@/lib/catalog";
-import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { AnnouncementStrip } from "@/components/layout/AnnouncementStrip";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer, QuickView, Toast } from "@/components/layout/Overlays";
-import { PageLoader } from "@/components/layout/PageLoader";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { MotionManager } from "@/components/motion/MotionManager";
 import type { MenuProduct } from "@/components/layout/types";
@@ -31,7 +31,7 @@ export const viewport: Viewport = { themeColor: "#13402d", width: "device-width"
 export const revalidate = 60;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const products = await getProducts();
+  const products = (await getProducts()).filter(isListed);
   const menuProducts: MenuProduct[] = products.map((p) => ({
     slug: p.slug,
     name: p.name,
@@ -61,10 +61,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en-IN" className={`${display.variable} ${serif.variable} ${mono.variable} ${script.variable}`} suppressHydrationWarning>
       <head>
-        {/* mark JS-enabled before paint so reveal targets start hidden; reveal everything if scripts stall */}
+        {/* mark JS-enabled before paint so reveal targets start hidden; reveal everything if scripts stall. The homepage
+            intro plays on every page load and has its own limit (intro-bail): past it, the page is shown and the intro is
+            skipped for this load. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `document.documentElement.classList.add('js');setTimeout(function(){document.documentElement.classList.add('motion-fallback')},4000);`,
+            __html: `(function(d){d.classList.add('js');setTimeout(function(){d.classList.add('motion-fallback')},4000);setTimeout(function(){d.classList.add('intro-bail')},5000)})(document.documentElement);`,
           }}
         />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgLd) }} />
@@ -73,9 +75,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded focus:bg-gold focus:px-4 focus:py-2">
           Skip to content
         </a>
-        <PageLoader />
-        <AnnouncementBar />
-        <Suspense fallback={<div className="h-[80px]" />}>
+        <AnnouncementStrip />
+        <Suspense fallback={<div className="h-[var(--header-h)]" />}>
           <Header menuProducts={menuProducts} />
         </Suspense>
         <main id="main">{children}</main>

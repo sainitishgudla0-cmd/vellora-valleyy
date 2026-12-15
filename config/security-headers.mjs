@@ -7,6 +7,8 @@
  *   frontend change that needs approval (recorded as a follow-up in ADR 0017). Everything else is locked down.
  * - Razorpay Checkout (checkout.razorpay.com script, api.razorpay.com frame and XHR) is the only third-party origin.
  * - `unsafe-eval` is added only for `next dev` (React refresh).
+ * - `wasm-unsafe-eval` (ADR 0028, owner-approved): lets the homepage preloader compile its physics engine (Rapier,
+ *   WebAssembly). It permits WebAssembly compilation only; JavaScript eval stays blocked in production.
  */
 
 const RAZORPAY_SCRIPT = "https://checkout.razorpay.com";
@@ -16,7 +18,7 @@ const RAZORPAY_CONNECT = ["https://api.razorpay.com", "https://lumberjack.razorp
 export function contentSecurityPolicy({ dev = false } = {}) {
   const directives = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'", RAZORPAY_SCRIPT, ...(dev ? ["'unsafe-eval'"] : [])],
+    "script-src": ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", RAZORPAY_SCRIPT, ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'", "data:"],

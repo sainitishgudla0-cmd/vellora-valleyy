@@ -7,18 +7,22 @@ import { ButtonLink } from "@/components/ui/Button";
 import { IconArrowLeft, IconArrowRight } from "@/components/ui/Icons";
 import { cn } from "@/lib/format";
 
-/** Forest "shop the valley" section with a scroll-snap product carousel. */
+/** Forest "shop the valley" section: a scroll-snap product carousel; on phones, a grid two cards to a row. */
 export function FeaturedCarousel({ products }: { products: ProductView[] }) {
   const track = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
-  const [progress, setProgress] = useState(0);
 
+  // Runs on every horizontal scroll event: the progress bar is written straight to the DOM and React state changes only
+  // when an end is reached or left, so the cards do not re-render while the row scrolls.
   const update = useCallback(() => {
     const el = track.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft > max - 8 });
-    setProgress(max > 0 ? el.scrollLeft / max : 0);
+    const start = el.scrollLeft < 8;
+    const end = el.scrollLeft > max - 8;
+    setEdge((e) => (e.start === start && e.end === end ? e : { start, end }));
+    if (bar.current) bar.current.style.transform = `scaleX(${Math.max(0.08, max > 0 ? el.scrollLeft / max : 0)})`;
   }, []);
 
   useEffect(() => {
@@ -42,13 +46,13 @@ export function FeaturedCarousel({ products }: { products: ProductView[] }) {
   return (
     <section className="grain relative overflow-hidden bg-forest text-cream" aria-labelledby="featured-title">
       <div className="edge-dash [--c:theme(colors.cream.DEFAULT)]" aria-hidden />
-      <div className="container-site relative pb-10 pt-20 md:pt-28">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
+      <div className="container-site relative pb-6 pt-12 md:pb-8 md:pt-16">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
             <h2 id="featured-title" className="text-display-xl" data-split="words">
               Shop the valley
             </h2>
-            <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-center">
+            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
               <p className="max-w-[44ch] text-[14px] text-cream/80" data-reveal="up">
                 Cashews, almonds, pistachios and raisins; Safawi and Kimia dates; seeds, chocolates and more — packed by Anantha Food Products
                 in Anantapur.
@@ -58,7 +62,7 @@ export function FeaturedCarousel({ products }: { products: ProductView[] }) {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-6 max-md:hidden">
             <p className="script hidden -rotate-6 text-[30px] leading-[0.9] text-gold-light xl:block">
               A taste of
               <br />
@@ -88,29 +92,38 @@ export function FeaturedCarousel({ products }: { products: ProductView[] }) {
 
       <div
         ref={track}
-        className="scrollbar-none relative flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-6 pt-4 sm:px-6 lg:px-10 [scroll-padding-inline:16px] sm:[scroll-padding-inline:24px] lg:[scroll-padding-inline:40px]"
-        data-lenis-prevent-wheel
+        className="scrollbar-none relative grid grid-cols-2 gap-x-3 gap-y-4 px-4 pb-12 pt-4 sm:px-6 md:flex md:snap-x md:snap-mandatory md:gap-5 md:overflow-x-auto md:overflow-y-hidden md:pb-6 lg:px-10 md:[scroll-padding-inline:24px] lg:[scroll-padding-inline:40px]"
+        data-scroll-x
         aria-label="Featured products"
         tabIndex={0}
       >
         {products.map((p, i) => (
-          <div key={p.id} data-slide className="w-[78vw] max-w-[330px] shrink-0 snap-start sm:w-[44vw] lg:w-[24vw]" data-reveal="up" data-delay={String(Math.min(i, 4) * 0.06)}>
+          <div
+            key={p.id}
+            data-slide
+            className={cn(
+              "md:w-[44vw] md:max-w-[330px] md:shrink-0 md:snap-start lg:w-[24vw]",
+              i === products.length - 1 && products.length % 2 === 1 && "max-md:col-span-2 max-md:mx-auto max-md:w-[calc(50%-0.375rem)]",
+            )}
+            data-reveal="up"
+            data-delay={String(Math.min(i, 4) * 0.06)}
+          >
             <div style={{ rotate: `${[-1.2, 0.8, -0.5, 1.1, -0.9][i % 5]}deg` }} className="h-full transition-[rotate] duration-700 hover:[rotate:0deg]">
               <ProductCard product={p} tone="sage" sizes="330px" />
             </div>
           </div>
         ))}
-        <div className="w-px shrink-0" aria-hidden />
+        <div className="w-px shrink-0 max-md:hidden" aria-hidden />
       </div>
 
-      <div className="container-site relative pb-20 md:pb-28">
+      <div className="container-site relative pb-12 max-md:hidden md:pb-16">
         <div className="h-[3px] w-full overflow-hidden rounded-full bg-cream/15">
-          <div className="h-full origin-left rounded-full bg-gold transition-transform duration-300" style={{ transform: `scaleX(${Math.max(0.08, progress)})` }} />
+          <div ref={bar} className="h-full origin-left rounded-full bg-gold transition-transform duration-300" style={{ transform: "scaleX(0.08)" }} />
         </div>
       </div>
 
       <div className="pointer-events-none absolute -bottom-20 -left-16 hidden h-[260px] w-[260px] lg:block" aria-hidden>
-        <div className="h-full w-full animate-spin-slower rounded-full border-[3px] border-dashed border-gold/50 p-4">
+        <div className="h-full w-full rounded-full border-[3px] border-dashed border-gold/50 p-4">
           <div className={cn("relative h-full w-full overflow-hidden rounded-full")}>
             <Image src="/images/products/premium-cashews/lifestyle.webp" alt="" fill sizes="260px" className="object-cover" />
           </div>

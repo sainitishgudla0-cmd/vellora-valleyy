@@ -94,7 +94,7 @@ export function CartView() {
         </div>
       </div>
 
-      <aside className="lg:sticky lg:top-[100px] lg:self-start">
+      <aside className="lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:self-start">
         <Frame tone="sage" n={20} innerClassName="p-6">
           <h2 className="text-[36px] leading-none">Order summary</h2>
           <dl className="mt-5 space-y-2 text-[13.5px]">

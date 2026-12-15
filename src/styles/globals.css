@@ -5,8 +5,18 @@
 /* ───────────────────────── Base ───────────────────────── */
 @layer base {
   :root {
-    --header-h: 76px;
+    --header-h: 72px; /* the navigation bar: every sticky offset and the hero height read it */
+    --strip-h: 32px; /* the announcement strip above it */
     color-scheme: light;
+  }
+  @media (min-width: 1024px) {
+    :root { --header-h: 86px; --strip-h: 36px; }
+  }
+  @media (min-width: 1280px) {
+    :root { --header-h: 96px; }
+  }
+  @media (min-width: 1536px) {
+    :root { --header-h: 104px; }
   }
   html {
     -webkit-text-size-adjust: 100%;
@@ -57,6 +67,19 @@ html.lenis, html.lenis body { height: auto; }
   .serif-italic {
     @apply font-serif italic;
     font-variation-settings: "SOFT" 100, "WONK" 1;
+  }
+  /* testimonials: calm editorial italic (no "wonky" glyphs), optical sizing per size, gentle weight */
+  .serif-quote {
+    @apply font-serif italic;
+    font-weight: 370;
+    font-optical-sizing: auto;
+    font-variation-settings: "SOFT" 40, "WONK" 0;
+    letter-spacing: -0.006em;
+    font-feature-settings: "kern", "liga", "calt";
+  }
+  /* small labels in the review section: clean sans, spaced capitals */
+  .rv-label {
+    @apply font-display text-[10.5px] font-semibold uppercase tracking-[0.14em];
   }
   .script {
     @apply font-script;
@@ -216,16 +239,35 @@ html.lenis, html.lenis body { height: auto; }
 /* Elements animated in by JS start hidden only when JS + motion are available */
 .js [data-reveal] { opacity: 0; }
 .js [data-split] { visibility: hidden; }
-.js [data-hero-anim] { opacity: 0; }
-.js [data-hero-headline] { visibility: hidden; }
-.motion-fallback [data-hero-headline] { visibility: visible; }
-.js [data-hero-panel] { clip-path: inset(6% 4% 6% 4% round 28px); }
-.motion-fallback [data-hero-anim] { opacity: 1; }
-.motion-fallback [data-hero-panel] { clip-path: none; }
+
+/* Homepage opening sequence: hidden without scripts, for reduced motion, or if scripts have not taken it over within
+   the intro-bail limit (IntroCards then skips it for this load, so it never reappears over a page already shown) */
+html:not(.js) [data-intro] { display: none; }
+.intro-bail [data-intro]:not([data-intro-live]) { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .js [data-hero-anim] { opacity: 1 !important; }
-  .js [data-hero-panel] { clip-path: none !important; }
+  [data-intro] { display: none !important; }
 }
+/* ParticleStory: each pack resolves out of the particles (the scene sets inline opacity); without scripts the first
+   pack shows as it is */
+.js [data-ps-photo] { opacity: 0; }
+/* safety net if scripts never initialise */
+.motion-fallback [data-ps-photo][data-first] { opacity: 1; }
+/* Our Story, "Come find us": the blueprint draws itself in the first time it is in view. Hidden states apply only once
+   the component has mounted (data-ready), so without scripts the map simply shows. */
+.find-plate .fu-draw { transition: clip-path 1.8s cubic-bezier(0.16, 1, 0.3, 1); clip-path: circle(150% at var(--fx) var(--fy)); }
+.find-plate[data-ready]:not([data-inview]) .fu-draw { clip-path: circle(0% at var(--fx) var(--fy)); }
+.find-plate .fu-route { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 1.6s cubic-bezier(0.65, 0, 0.35, 1) 0.5s; }
+.find-plate[data-ready]:not([data-inview]) .fu-route { stroke-dashoffset: 1; }
+.find-plate .fu-late { transition: opacity 0.9s ease 1.1s; }
+.find-plate[data-ready]:not([data-inview]) .fu-late { opacity: 0; }
+.find-plate .fu-pin { transition: opacity 0.7s ease 0.9s, transform 1s cubic-bezier(0.16, 1, 0.3, 1) 0.9s; }
+.find-plate[data-ready]:not([data-inview]) .fu-pin { opacity: 0; transform: translateY(-24px); }
+.fu-pulse { animation: fu-pulse 2.4s ease-out infinite; }
+@keyframes fu-pulse {
+  from { transform: scale(0.6); opacity: 1; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+
 /* safety net: if scripts never initialise, show everything */
 .motion-fallback [data-reveal]:not([data-motion-ready]) { opacity: 1; }
 .motion-fallback [data-split]:not([data-motion-ready]) { visibility: visible; }

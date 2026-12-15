@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { categories } from "@/data/categories";
+import { visibleCategories } from "@/data/categories";
 import { site, testimonials } from "@/config/site";
 import { BUSINESS_INTERESTS } from "@/lib/validation";
 import { CircleText, Frame, HexBadge, Marquee, OctBadge, Polaroid, Stars } from "@/components/ui/Ornaments";
@@ -23,10 +23,10 @@ import {
 /* ───────────────────────── Category ticker ───────────────────────── */
 export function CategoryTicker() {
   return (
-    <section aria-label="Product categories" className="pb-4 pt-10 lg:pt-14">
-      <p className="mb-5 text-center text-[12px] text-forest/70">Seven ways to taste the valley:</p>
+    <section aria-label="Product categories" className="pb-2 pt-6 lg:pt-8">
+      <p className="mb-4 text-center text-[12px] text-forest/70">Five ways to taste the valley:</p>
       <Marquee speed={55}>
-        {categories.map((c) => (
+        {visibleCategories.map((c) => (
           <Link
             key={c.slug}
             href={`/shop?category=${c.slug}`}
@@ -35,63 +35,10 @@ export function CategoryTicker() {
             <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full">
               <Image src={c.image} alt="" fill sizes="56px" className="object-cover transition-transform duration-700 group-hover:scale-125" />
             </span>
-            <span className="display text-[22px] leading-[0.9]">{c.name}</span>
+            <span className="display text-[22px] leading-[0.9]">{c.label}</span>
           </Link>
         ))}
       </Marquee>
-    </section>
-  );
-}
-
-/* ───────────────────────── Brand intro ("Namaste!") ───────────────────────── */
-export function BrandIntro({ productCount, variantCount }: { productCount: number; variantCount: number }) {
-  return (
-    <section className="container-site relative py-20 md:py-28" aria-labelledby="intro-title">
-      <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,560px)_1fr] lg:gap-6">
-        <div data-reveal="up" className="relative z-10">
-          <Frame tone="sage" n={26} innerClassName="px-6 py-10 text-center sm:px-10 sm:py-12">
-            <h2 id="intro-title" className="text-display-md" data-split="chars">
-              Namaste!
-            </h2>
-            <div className="mx-auto mt-6 max-w-[46ch] space-y-4 text-[13.5px] leading-relaxed text-forest/90">
-              <p>
-                Velora Valley is the brand of <strong className="font-medium">{site.company}</strong>, based in Anantapur, Andhra Pradesh. We are
-                manufacturers, processors and packers of dry fruits, all types of dates and seeds, ready-to-cook foods like chapati and parota,
-                ragi malt, jams, tutti frutti, candied karonda cherry, mixed jellies, biscuits and chocolates.
-              </p>
-              <p>
-                Every product you trust goes through a careful and well-monitored process — from sourcing to packaging — to ensure consistent
-                quality, taste and freshness.
-              </p>
-              <p>Bring the valley home, or partner with us for retail, bulk supply and distribution across India.</p>
-            </div>
-            <p className="mt-6 text-[11px] uppercase tracking-[0.18em] text-forest/60">With care,</p>
-            <p className="script text-[38px] text-leaf">Team Anantha Food Products</p>
-          </Frame>
-        </div>
-
-        {/* collage */}
-        <div className="relative mx-auto h-[520px] w-full max-w-[640px] sm:h-[600px] lg:-ml-8 lg:max-w-none" aria-hidden>
-          <div className="absolute left-[2%] top-[6%] w-[44%] max-w-[260px]" data-reveal="drop">
-            <Polaroid src="/images/process/processing.webp" alt="" tilt={-6} ratio="4/5" sizes="260px" />
-          </div>
-          <div className="absolute right-[4%] top-0 w-[42%] max-w-[250px]" data-reveal="drop" data-delay="0.1">
-            <Polaroid src="/images/process/packaging.webp" alt="" tilt={5} ratio="1/1" sizes="250px" />
-          </div>
-          <div className="absolute bottom-[3%] right-[10%] w-[46%] max-w-[280px]" data-reveal="drop" data-delay="0.2">
-            <Polaroid src="/images/products/arabian-seeded-dates/lifestyle.webp" alt="" tilt={-3} ratio="4/5" sizes="280px" caption="Sweet by nature" />
-          </div>
-          <div className="absolute bottom-[14%] left-[8%] w-[36%] max-w-[210px]" data-reveal="scale" data-delay="0.15">
-            <OctBadge value={productCount} label="Products" tone="forest" />
-          </div>
-          <div className="absolute left-[38%] top-[34%] w-[30%] max-w-[190px]" data-reveal="scale" data-delay="0.25">
-            <OctBadge value={variantCount} label="Pack sizes" tone="bark" />
-          </div>
-          <p className="script absolute bottom-0 left-[4%] -rotate-6 text-[34px] text-leaf" data-reveal="fade">
-            From source to shelf!
-          </p>
-        </div>
-      </div>
     </section>
   );
 }
@@ -114,7 +61,7 @@ function RibbonRow({ words }: { words: string[] }) {
 
 export function Ribbons() {
   return (
-    <section aria-hidden className="relative z-10 -my-6 overflow-hidden py-16 md:py-24">
+    <section aria-hidden className="relative z-10 -my-4 overflow-hidden py-9 md:py-12">
       <div className="-mx-10 -rotate-[2.5deg] border-y-[2px] border-forest bg-sage py-3 text-forest md:py-4">
         <Marquee speed={45}>
           <RibbonRow words={["Premium dry fruits", "Handpicked nuts", "Wholesome seeds", "Ready to cook"]} />
@@ -133,8 +80,8 @@ export function Ribbons() {
 export function Testimonials() {
   const has = testimonials.length > 0;
   return (
-    <section className="container-site relative py-20 md:py-28" aria-labelledby="reviews-title">
-      <div className="mb-12 flex flex-col items-center text-center">
+    <section className="container-site relative py-12 md:py-16" aria-labelledby="reviews-title">
+      <div className="mb-7 flex flex-col items-center text-center">
         <p className="script -rotate-3 text-[32px] text-leaf" data-reveal="fade">
           Kind words
         </p>
@@ -160,10 +107,14 @@ export function Testimonials() {
       ) : (
         <div className="relative">
           {/* placeholder layout, ready to be populated from src/config/site.ts */}
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4" aria-hidden>
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} data-reveal="up" className={i % 2 ? "lg:mt-8" : ""}>
-                <Frame tone="dough" n={14} innerClassName="flex h-[230px] flex-col items-center justify-center gap-2.5 p-6">
+              <div key={i} data-reveal="up" className={i % 2 ? "lg:mt-6" : ""}>
+                <Frame tone="dough" n={14} innerClassName="relative flex h-[150px] flex-col sm:h-[190px] items-center justify-center gap-2.5 p-6">
+                  {/* decorative (out of flow): an editorial quote mark in each waiting card */}
+                  <span data-deco aria-hidden className="serif-quote pointer-events-none absolute left-4 top-1 select-none text-[4.5rem] leading-none text-gold/40">
+                    &ldquo;
+                  </span>
                   <Stars n={0} className="text-forest/40" />
                   {[88, 72, 80, 54].map((w, j) => (
                     <span key={j} className="h-2.5 rounded-full bg-forest/10" style={{ width: `${w - i * 3}%` }} />
@@ -175,7 +126,7 @@ export function Testimonials() {
           </div>
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
             <div className="pointer-events-auto w-full max-w-[520px]" data-reveal="scale">
-              <HexBadge h={40} tone="light" innerClassName="px-10 py-7 text-center sm:px-14">
+              <HexBadge h={40} tone="light" innerClassName="px-8 py-5 text-center sm:px-14 sm:py-7">
                 <p className="serif-italic text-[22px] leading-tight sm:text-[26px]">We&apos;re collecting our first reviews.</p>
                 <p className="mt-2 text-[12.5px] text-forest/75">Tried Velora Valley? We would love to hear what you think.</p>
                 <Link href="/contact?topic=feedback" className="btn btn-sm mt-4">
@@ -202,9 +153,13 @@ const PROMISES = [
 
 export function QualityPromise() {
   return (
-    <section className="container-site relative py-16 md:py-24" aria-labelledby="promise-title">
-      <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-[1fr_minmax(0,600px)] lg:gap-10">
-        <div className="relative mx-auto h-[460px] w-full max-w-[560px] sm:h-[540px]" aria-hidden>
+    <section className="container-site relative py-10 md:py-16" aria-labelledby="promise-title">
+      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_minmax(0,600px)] lg:gap-10">
+        <div className="relative mx-auto h-[300px] w-full max-w-[480px] sm:h-[400px] lg:h-[480px] lg:max-w-[560px]" aria-hidden>
+          {/* decorative backdrop (out of flow): a sage disc with a stitched ring, like a tray under the photographs */}
+          <div data-deco className="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(207,220,170,0.55),rgba(225,233,200,0.18)_62%,transparent_72%)]">
+            <span className="absolute inset-[9%] rounded-full border-[1.5px] border-dashed border-forest/15" />
+          </div>
           <div className="absolute left-[4%] top-[2%] w-[52%]" data-reveal="drop">
             <Polaroid src="/images/process/quality.webp" alt="" tilt={-5} ratio="4/5" sizes="300px" />
           </div>
@@ -217,28 +172,34 @@ export function QualityPromise() {
           <p className="script absolute -right-2 bottom-[12%] hidden rotate-[-8deg] text-[32px] text-leaf sm:block">Freshness, sealed in.</p>
         </div>
 
-        <div data-reveal="up">
-          <Frame tone="light" n={24} innerClassName="px-6 py-10 sm:px-10">
+        <div data-reveal="up" className="relative">
+          <QualitySeal />
+          <Frame tone="light" n={24} innerClassName="px-6 py-8 sm:px-10">
             <h2 id="promise-title" className="text-center text-display-sm" data-split="words">
               Our promise
             </h2>
-            <ul className="mt-8 space-y-0">
+            <ul className="mt-6 space-y-0">
               {PROMISES.map(({ title, text, Icon }) => (
-                <li key={title} className="group border-b-[1.5px] border-forest/20 py-3.5 first:pt-0">
+                <li key={title} className="group relative border-b-[1.5px] border-forest/15 py-3 first:pt-0">
+                  <span data-deco aria-hidden className="pointer-events-none absolute -bottom-[4px] left-0 h-[7px] w-[7px] rotate-45 border-[1.5px] border-gold bg-cream-light" />
                   <div className="flex items-center gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-forest text-cream transition-transform duration-500 ease-out-expo group-hover:rotate-[-12deg] group-hover:scale-110">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-forest text-gold-light shadow-[0_0_0_2px_#fbf8f1,0_0_0_3.5px_rgba(230,172,22,0.55)] transition-transform duration-500 ease-out-expo group-hover:rotate-[-12deg] group-hover:scale-110">
                       <IconCheck width={14} />
                     </span>
-                    <h3 className="font-mono text-[14px] font-medium normal-case tracking-normal" style={{ fontVariationSettings: "normal" }}>
+                    <h3 className="font-mono text-[14px] font-medium normal-case tracking-normal text-forest-deep" style={{ fontVariationSettings: "normal" }}>
                       {title}
                     </h3>
-                    <Icon width={18} className="ml-auto shrink-0 text-forest/40 transition-colors group-hover:text-leaf" />
+                    <Icon width={18} className="ml-auto shrink-0 text-gold-deep/70 transition-colors group-hover:text-leaf" />
                   </div>
                   <p className="mt-1.5 pl-10 text-[12.5px] leading-relaxed text-forest/70">{text}</p>
                 </li>
               ))}
             </ul>
-            <p className="mt-5 text-center text-[11px] text-forest/60">FSSAI Lic. No. {site.fssaiLicense}</p>
+            <p className="mt-5 text-center text-[11px] tracking-[0.12em] text-forest/70">
+              <span className="relative before:absolute before:right-full before:top-1/2 before:mr-3 before:h-px before:w-10 before:bg-gold/60 after:absolute after:left-full after:top-1/2 after:ml-3 after:h-px after:w-10 after:bg-gold/60">
+                FSSAI Lic. No. <span className="font-medium text-forest-deep">{site.fssaiLicense}</span>
+              </span>
+            </p>
             <div className="mt-5 flex justify-center">
               <ButtonLink href="/quality">See our quality process</ButtonLink>
             </div>
@@ -249,20 +210,44 @@ export function QualityPromise() {
   );
 }
 
+/** Decorative, static hallmark on the promise card's corner: brand name around a leaf, in forest and gold. */
+function QualitySeal() {
+  return (
+    <div data-deco aria-hidden className="pointer-events-none absolute -right-3 -top-7 z-10 h-[84px] w-[84px] rotate-[10deg] sm:-right-5 sm:-top-9 sm:h-[104px] sm:w-[104px]">
+      <svg viewBox="0 0 120 120" className="h-full w-full drop-shadow-[0_10px_16px_rgba(11,42,29,0.28)]">
+        <defs>
+          <path id="qs-ring" d="M60 60 m -41 0 a 41 41 0 1 1 82 0 a 41 41 0 1 1 -82 0" />
+        </defs>
+        <circle cx="60" cy="60" r="58" fill="#13402d" />
+        <circle cx="60" cy="60" r="53" fill="none" stroke="#f4cb4d" strokeWidth="1.2" />
+        <circle cx="60" cy="60" r="29" fill="none" stroke="#f4cb4d" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="2 3" />
+        <text fill="#f4cb4d" fontFamily="var(--font-mono)" fontSize="7.4" letterSpacing="1.2">
+          {/* stretched to exactly one turn of the ring (2πr = 257.6), so the ends meet without overlapping */}
+          <textPath href="#qs-ring" textLength="252" lengthAdjust="spacing">
+            VELORA VALLEY • ANANTHA FOOD PRODUCTS •
+          </textPath>
+        </text>
+        <path d="M60 44c8 6 10 15 0 30-10-15-8-24 0-30z" fill="#f4cb4d" />
+        <path d="M60 50v26" stroke="#13402d" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
+
 /* ───────────────────────── Dates & Nuts circle ───────────────────────── */
 export function DatesNutsCircle() {
   return (
-    <section className="relative overflow-hidden py-20 md:py-28" aria-labelledby="circle-title">
+    <section className="relative overflow-hidden py-10 md:py-16" aria-labelledby="circle-title">
       <h2 id="circle-title" className="sr-only">
         Dates and nuts
       </h2>
-      <div className="relative mx-auto aspect-square w-[min(94vw,880px)]">
+      <div className="relative mx-auto aspect-square w-[min(92vw,700px)]">
         <div className="absolute inset-0 text-forest" data-reveal="fade">
-          <CircleText id="circle-dn" text="DRY FRUITS • NUTS • DATES • SEEDS • FROM THE VALLEY • " className="h-full w-full" size={880} />
+          <CircleText id="circle-dn" text="DRY FRUITS • NUTS • DATES • SEEDS • FROM THE VALLEY • " className="h-full w-full" size={700} />
         </div>
         {/* plate */}
         <div className="absolute inset-[11%] rounded-full bg-sage" data-reveal="scale">
-          <div className="absolute inset-[3%] rounded-full border-[10px] border-dashed border-forest md:border-[16px]" data-rotate-scroll="40" />
+          <div className="absolute inset-[3%] rounded-full border-[10px] border-dashed border-forest md:border-[16px]" />
           <div className="absolute inset-[7.5%]">
             <div className="relative h-full w-full overflow-hidden rounded-full bg-cream">
               <div className="absolute inset-0 [clip-path:polygon(0_0,100%_0,0_100%)]">
@@ -277,14 +262,14 @@ export function DatesNutsCircle() {
         </div>
 
         {/* cards (desktop overlap) */}
-        <div className="absolute left-[-2%] top-[18%] hidden w-[300px] md:block" data-reveal="left">
+        <div className="absolute left-[-2%] top-[18%] hidden w-[280px] md:block xl:left-[-30%]" data-reveal="left">
           <CircleCard title="Dates" text="Safawi, Kimia and Arabian dates — seeded and seedless, in pouches, trays and gift boxes." href="/shop?category=dates" cta="Shop dates" />
         </div>
-        <div className="absolute bottom-[14%] right-[-2%] hidden w-[300px] md:block" data-reveal="right">
+        <div className="absolute bottom-[14%] right-[-2%] hidden w-[280px] md:block xl:right-[-30%]" data-reveal="right">
           <CircleCard title="Nuts" text="Premium cashews, California almonds and salted, roasted pistachios." href="/shop?category=nuts" cta="Shop nuts" />
         </div>
       </div>
-      <div className="container-site mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 md:hidden">
+      <div className="container-site mt-6 grid grid-cols-2 gap-3 md:hidden">
         <CircleCard title="Dates" text="Safawi, Kimia and Arabian dates — seeded and seedless, in pouches, trays and gift boxes." href="/shop?category=dates" cta="Shop dates" />
         <CircleCard title="Nuts" text="Premium cashews, California almonds and salted, roasted pistachios." href="/shop?category=nuts" cta="Shop nuts" />
       </div>
@@ -296,8 +281,8 @@ function CircleCard({ title, text, href, cta }: { title: string; text: string; h
   return (
     <div className="drop">
       <div className="stamp text-center">
-        <div className="px-4 py-5">
-          <h3 className="text-[56px] leading-none">{title}</h3>
+        <div className="px-2 py-3 sm:px-4 sm:py-5">
+          <h3 className="text-[40px] leading-none sm:text-[56px]">{title}</h3>
           <p className="mt-2 text-[12.5px] leading-relaxed text-forest/80">{text}</p>
           <Link href={href} className="btn btn-forest mt-4 w-full">
             {cta}
@@ -322,8 +307,8 @@ export function BusinessSection() {
       </div>
       <div className="absolute inset-0 bg-gradient-to-b from-forest-deep via-forest-deep/80 to-forest-deep/95" />
 
-      <div className="container-site relative grid grid-cols-1 gap-14 py-20 md:py-28 lg:grid-cols-[1fr_minmax(0,560px)] lg:items-center">
-        <div className="relative min-h-[460px] sm:min-h-[520px]">
+      <div className="container-site relative grid grid-cols-1 gap-8 py-12 md:py-16 lg:grid-cols-[1fr_minmax(0,560px)] lg:items-center lg:gap-12">
+        <div className="relative">
           <p className="script -rotate-3 text-[34px] text-gold-light" data-reveal="fade">
             Partner with us
           </p>
@@ -333,7 +318,7 @@ export function BusinessSection() {
           <p className="mt-5 max-w-[46ch] text-[14px] text-cream/80" data-reveal="up">
             Premium quality dry fruits, seeds and ready-to-eat products crafted for modern retail, bulk supply and distribution across India.
           </p>
-          <div className="relative mt-10 h-[260px] sm:h-[300px]" aria-hidden>
+          <div className="relative mt-6 h-[190px] sm:h-[250px]" aria-hidden>
             <div className="absolute left-0 top-0 w-[44%] max-w-[240px]" data-reveal="drop">
               <Polaroid src="/images/process/distribution.webp" alt="" tilt={-5} ratio="4/3" sizes="240px" />
             </div>

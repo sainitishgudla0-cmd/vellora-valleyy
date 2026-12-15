@@ -30,3 +30,6 @@ out
 tests/e2e/__screenshots__/
 test-results/
 playwright-report/
+
+# Original of the third film (83 MB, HEVC): the site plays the -h264 copy
+public/videos/velora-hero-review-03.mp4

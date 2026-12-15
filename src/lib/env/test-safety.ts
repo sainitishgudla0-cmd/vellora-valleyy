@@ -8,7 +8,21 @@ import { resolveAppEnv, type EnvSource, EnvSafetyError } from "./app-env";
 /** Production hosts that tests may never target, whatever the overrides. */
 export const KNOWN_PRODUCTION_HOSTS = ["velora-valley.vercel.app", "veloravalley.com", "www.veloravalley.com"] as const;
 
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+/**
+ * Production DATABASE hosts (compute endpoint ids, without "-pooler"; host names, not secrets). Always refused as a
+ * disposable target, even when listed in DISPOSABLE_DB_HOSTS or when PRODUCTION_DB_HOSTS is unset in the shell.
+ * Confirmed production operations (assertDatabaseWriteAllowed with CONFIRM_PRODUCTION_DB_HOST) are unaffected.
+ *  - ep-silent-waterfall-aoncbb1n: Neon project velora-valley-db, branch `main` (live production, owner-confirmed 2026-12-13)
+ *  - ep-proud-bread-azqtrw6g: Neon `velora-production` (docs/M12-INDEPENDENT-AUDIT.md)
+ */
+export const KNOWN_PRODUCTION_DB_ENDPOINTS = ["ep-silent-waterfall-aoncbb1n", "ep-proud-bread-azqtrw6g"] as const;
+
+export const isKnownProductionDbHost = (host: string) => {
+  const endpoint = host.toLowerCase().split(".")[0].replace(/-pooler$/, "");
+  return (KNOWN_PRODUCTION_DB_ENDPOINTS as readonly string[]).includes(endpoint);
+};
+
+const LOOPBACK_HOSTS =new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 const list = (v: string | undefined) =>
   (v ?? "")
@@ -71,6 +85,7 @@ export function describeDatabaseUrl(raw: string | undefined): DatabaseTarget | n
 function checkDatabaseUrl(name: string, raw: string | undefined, env: EnvSource): DatabaseTarget {
   const target = describeDatabaseUrl(raw);
   if (!target) throw new EnvSafetyError(`${name} is missing or is not a postgres:// URL; cannot establish database identity.`);
+  if (isKnownProductionDbHost(target.host)) throw new EnvSafetyError(`${name} points at a known production database host ${target.host}.`);
   if (list(env.PRODUCTION_DB_HOSTS).includes(target.host)) throw new EnvSafetyError(`${name} points at production database host ${target.host}.`);
   if (!isLoopbackHost(target.host) && !list(env.DISPOSABLE_DB_HOSTS).includes(target.host)) {
     throw new EnvSafetyError(`${name} host ${target.host} is not loopback and not listed in DISPOSABLE_DB_HOSTS; refusing.`);

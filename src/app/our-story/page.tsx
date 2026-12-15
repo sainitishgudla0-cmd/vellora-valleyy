@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { site } from "@/config/site";
-import { categories } from "@/data/categories";
+import { isListed, visibleCategories } from "@/data/categories";
 import { getCategoryCounts, getProducts } from "@/lib/catalog";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Frame, OctBadge, Polaroid } from "@/components/ui/Ornaments";
+import { OctBadge, Polaroid } from "@/components/ui/Ornaments";
 import { ButtonLink } from "@/components/ui/Button";
 import { IconArrowRight } from "@/components/ui/Icons";
 import { Ribbons } from "@/components/home/Sections";
+import { FindUs } from "@/components/story/FindUs";
 
 export const metadata: Metadata = {
   title: "Our Story",
@@ -17,7 +18,8 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function OurStoryPage() {
-  const [all, counts] = await Promise.all([getProducts(), getCategoryCounts()]);
+  const [everything, counts] = await Promise.all([getProducts(), getCategoryCounts()]);
+  const all = everything.filter(isListed);
   const variants = all.reduce((n, p) => n + p.variants.length, 0);
 
   return (
@@ -81,7 +83,7 @@ export default async function OurStoryPage() {
           <div>
             <p className="script -rotate-2 text-[32px] text-leaf">What we make</p>
             <h2 id="make-title" className="text-display-md" data-split="words">
-              Seven categories, one valley
+              Five categories, one valley
             </h2>
           </div>
           <p className="max-w-[36ch] text-[13.5px] text-forest/75">
@@ -89,7 +91,7 @@ export default async function OurStoryPage() {
           </p>
         </div>
         <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.map((c, i) => (
+          {visibleCategories.map((c, i) => (
             <li key={c.slug} data-reveal="up" className={i === 0 ? "sm:col-span-2 lg:row-span-2" : ""}>
               <Link href={`/shop?category=${c.slug}`} className="group relative block h-full min-h-[260px] overflow-hidden rounded-[16px] bg-dough">
                 <Image src={c.image} alt="" fill sizes={i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"} className="object-cover transition-transform duration-[1200ms] ease-out-expo group-hover:scale-110" />
@@ -107,34 +109,8 @@ export default async function OurStoryPage() {
         </ul>
       </section>
 
-      {/* where we are */}
-      <section className="container-site pb-24">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-center" data-reveal="up">
-          <Frame tone="sage" n={22} innerClassName="p-7 sm:p-10">
-            <p className="script text-[30px] text-leaf">Where we are</p>
-            <h2 className="text-display-sm">Anantapur, Andhra Pradesh</h2>
-            <address className="mt-5 text-[14px] not-italic leading-relaxed">
-              {site.company}
-              <br />
-              {site.address.line1}, {site.address.city}
-              <br />
-              {site.address.state} {site.address.pincode}, {site.address.country}
-            </address>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <ButtonLink href="/contact">Contact us</ButtonLink>
-              <ButtonLink href="/business" variant="forest">
-                Partner with us
-              </ButtonLink>
-            </div>
-          </Frame>
-          <div className="relative aspect-[16/10] overflow-hidden rounded-[18px]">
-            <div className="absolute inset-x-0 -bottom-[10%] -top-[10%]" data-parallax="0.08">
-              <Image src="/images/brand/valley-wide.webp" alt="Illustrated Velora Valley landscape" fill sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
-            </div>
-            <Image src="/images/brand/logo-forest.png" alt="" width={555} height={247} className="absolute left-1/2 top-[14%] w-[34%] -translate-x-1/2" />
-          </div>
-        </div>
-      </section>
+      {/* where we are: address, contact, directions and the blueprint map */}
+      <FindUs />
     </>
   );
 }

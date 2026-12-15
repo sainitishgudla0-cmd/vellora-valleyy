@@ -2,7 +2,8 @@ import "server-only";
 import type { Prisma, Product, Variant } from "@prisma/client";
 import { db } from "./db";
 import { effectiveInStock } from "./inventory/availability";
-import { isCategorySlug } from "@/data/categories";
+import { isCategorySlug, isListed, storefrontCategories } from "@/data/categories";
+import { storefrontDescription, storefrontVariants } from "@/data/pack-weights";
 import type { CategorySlug, ProductView } from "@/data/types";
 
 type ProductWithVariants = Product & { variants: Variant[] };
@@ -13,16 +14,14 @@ export function toView(p: ProductWithVariants): ProductView {
     slug: p.slug,
     name: p.name,
     tagline: p.tagline,
-    description: p.description,
+    description: storefrontDescription(p.slug, p.description),
     primaryCategory: p.primaryCategory as CategorySlug,
-    categories: JSON.parse(p.categories),
+    categories: storefrontCategories(p.slug, JSON.parse(p.categories)),
     images: JSON.parse(p.images),
     uses: JSON.parse(p.uses),
     note: p.note,
     featured: p.featured,
-    variants: [...p.variants]
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((v) => ({
+    variants: storefrontVariants(p.slug, [...p.variants].sort((a, b) => a.sortOrder - b.sortOrder)).map((v) => ({
         id: v.id,
         sku: v.sku,
         label: v.label,
@@ -116,9 +115,9 @@ export async function getFeatured(limit = 10) {
 
 export async function getRelated(product: ProductView, limit = 4) {
   const all = await getProducts({ categories: [product.primaryCategory] });
-  const others = all.filter((p) => p.slug !== product.slug);
+  const others = all.filter((p) => p.slug !== product.slug && isListed(p));
   if (others.length >= limit) return others.slice(0, limit);
-  const extra = (await getFeatured(12)).filter((p) => p.slug !== product.slug && !others.some((o) => o.slug === p.slug));
+  const extra = (await getFeatured(12)).filter((p) => p.slug !== product.slug && isListed(p) && !others.some((o) => o.slug === p.slug));
   return [...others, ...extra].slice(0, limit);
 }
 

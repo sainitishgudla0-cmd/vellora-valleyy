@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ProductView } from "@/data/types";
 import { categoryMap } from "@/data/categories";
+import { packChoices } from "@/data/pack-weights";
 import { site } from "@/config/site";
 import { cn, formatPrice } from "@/lib/format";
 import { QuantityStepper } from "./QuantityStepper";
@@ -15,6 +16,7 @@ export function ProductDetail({ product }: { product: ProductView }) {
   const [vi, setVi] = useState(0);
   const [qty, setQty] = useState(1);
   const variant = product.variants[vi];
+  const packs = packChoices(product);
 
   const images = useMemo(() => {
     const list: { src: string; contain: boolean; label: string }[] = [];
@@ -59,7 +61,7 @@ export function ProductDetail({ product }: { product: ProductView }) {
     <>
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
         {/* gallery */}
-        <div className="lg:sticky lg:top-[100px] lg:self-start">
+        <div className="lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:self-start">
           <div
             ref={zoomRef}
             className="relative aspect-square cursor-zoom-in overflow-hidden rounded-[18px] bg-white"
@@ -94,7 +96,7 @@ export function ProductDetail({ product }: { product: ProductView }) {
             </span>
           </div>
           {images.length > 1 && (
-            <div className="scrollbar-none mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Product images">
+            <div className="scrollbar-none mt-3 flex gap-2 overflow-x-auto overflow-y-hidden pb-1" role="tablist" aria-label="Product images">
               {images.map((im, i) => (
                 <button
                   key={im.src}
@@ -130,23 +132,31 @@ export function ProductDetail({ product }: { product: ProductView }) {
 
           <p className="mt-6 max-w-[52ch] text-[14.5px] leading-relaxed text-forest/85">{product.description}</p>
 
-          {product.variants.length > 1 && (
-            <fieldset className="mt-7">
-              <legend className="label">Pack size</legend>
+          {packs && (
+            <fieldset className="mt-7" data-pack-selector={packs.title}>
+              <legend className="label">{packs.title}</legend>
               <div className="mt-1 flex flex-wrap gap-2">
-                {product.variants.map((v, i) => (
-                  <label
-                    key={v.id}
-                    className={cn(
-                      "cursor-pointer rounded-[12px] border-[1.5px] px-4 py-2.5 transition-all duration-300 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold",
-                      i === vi ? "border-forest bg-forest text-cream" : "border-forest/25 hover:border-forest",
-                    )}
-                  >
-                    <input type="radio" name="pack" className="sr-only" checked={i === vi} onChange={() => setVi(i)} />
-                    <span className="display block text-[22px] leading-none">{v.label}</span>
-                    <span className="text-[12px] opacity-75">{formatPrice(v.price)}</span>
-                  </label>
-                ))}
+                {packs.choices.map(({ key, label, index }) =>
+                  index === null ? (
+                    <label key={key} className="cursor-not-allowed rounded-[12px] border-[1.5px] border-dashed border-forest/20 px-4 py-2.5 text-forest/45">
+                      <input type="radio" name="pack" className="sr-only" disabled />
+                      <span className="display block text-[22px] leading-none">{label}</span>
+                      <span className="text-[12px]">Not available</span>
+                    </label>
+                  ) : (
+                    <label
+                      key={key}
+                      className={cn(
+                        "cursor-pointer rounded-[12px] border-[1.5px] px-4 py-2.5 transition-all duration-300 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold",
+                        index === vi ? "border-forest bg-forest text-cream" : "border-forest/25 hover:border-forest",
+                      )}
+                    >
+                      <input type="radio" name="pack" className="sr-only" checked={index === vi} onChange={() => setVi(index)} />
+                      <span className="display block text-[22px] leading-none">{label}</span>
+                      <span className="text-[12px] opacity-75">{formatPrice(product.variants[index].price)}</span>
+                    </label>
+                  ),
+                )}
               </div>
             </fieldset>
           )}

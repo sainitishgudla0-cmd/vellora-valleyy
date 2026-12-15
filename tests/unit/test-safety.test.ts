@@ -129,3 +129,29 @@ describe("assertServerIsDisposable (HTTP handshake)", () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe("known production database endpoints", () => {
+  const PROD_POOLED = "postgresql://u:secret@ep-silent-waterfall-aoncbb1n-pooler.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require";
+  const PROD_DIRECT = "postgresql://u:secret@ep-silent-waterfall-aoncbb1n.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require";
+  const NEW_PROD = "postgresql://u:secret@ep-proud-bread-azqtrw6g.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require";
+  const hostOf = (u: string) => new URL(u).hostname;
+
+  it("are refused as disposable even when listed in DISPOSABLE_DB_HOSTS and PRODUCTION_DB_HOSTS is unset", () => {
+    for (const url of [PROD_POOLED, PROD_DIRECT, NEW_PROD]) {
+      expect(() => assertDisposableDatabase({ APP_ENV: "development", DATABASE_URL: url, DISPOSABLE_DB_HOSTS: hostOf(url) })).toThrow(/known production database host/);
+    }
+    expect(() =>
+      assertDisposableDatabase({ APP_ENV: "development", DATABASE_URL: LOCAL_DB, DATABASE_URL_UNPOOLED: PROD_DIRECT, DISPOSABLE_DB_HOSTS: hostOf(PROD_DIRECT) }),
+    ).toThrow(/DATABASE_URL_UNPOOLED points at a known production/);
+  });
+
+  it("still allow an explicitly confirmed production operation", () => {
+    const t = assertDatabaseWriteAllowed({ APP_ENV: "production", DATABASE_URL: PROD_POOLED, DATABASE_URL_UNPOOLED: PROD_DIRECT, CONFIRM_PRODUCTION_DB_HOST: hostOf(PROD_DIRECT) });
+    expect(t.production).toBe(true);
+  });
+
+  it("do not catch a development branch endpoint", () => {
+    const dev = "postgresql://u:secret@ep-empty-butterfly-aos3lce8-pooler.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require";
+    expect(assertDisposableDatabase({ APP_ENV: "development", DATABASE_URL: dev, DISPOSABLE_DB_HOSTS: hostOf(dev) }).host).toBe(hostOf(dev));
+  });
+});

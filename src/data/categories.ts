@@ -34,8 +34,8 @@ export const categories: Category[] = [
     slug: "seeds",
     name: "Seeds",
     short: "Seeds",
-    blurb: "Flax, chia, pumpkin, sunflower, sabja, muskmelon and watermelon seeds, plus our roasted super seed mix.",
-    image: img("roasted-super-seed-mix"),
+    blurb: "Pumpkin, watermelon, sunflower, muskmelon, chia, sabja and flax seeds, in 250 g packs.",
+    image: img("chia-seeds"),
     accent: "sage",
   },
   {
@@ -67,3 +67,38 @@ export const categories: Category[] = [
 export const categoryMap = Object.fromEntries(categories.map((c) => [c.slug, c])) as Record<CategorySlug, Category>;
 
 export const isCategorySlug = (s: string): s is CategorySlug => s in categoryMap;
+
+/**
+ * The five categories the storefront presents, in this order, with the names shown for them. Ready-to-Cook and Biscuits
+ * are not presented as categories; their data, products and routes are unchanged.
+ */
+export const visibleCategories = (
+  [
+    ["dry-fruits", "Dry Fruits"],
+    ["nuts", "Nuts"],
+    ["seeds", "Seeds"],
+    ["dates", "Dates"],
+    ["chocolates-fruit", "Chocolates"],
+  ] as const
+).map(([slug, label]) => ({ ...categoryMap[slug], label }));
+
+/** Categories whose products are not listed on the storefront. */
+export const HIDDEN_CATEGORY_SLUGS: readonly CategorySlug[] = ["ready-to-cook"];
+
+/** Whether a product is listed on the storefront (its page stays reachable either way). */
+export const isListed = (p: { categories: readonly CategorySlug[] }) =>
+  p.categories.length > 0 && !p.categories.every((c) => HIDDEN_CATEGORY_SLUGS.includes(c));
+
+/**
+ * The Seeds category lists exactly these seven varieties (owner's decision, 2026-12-13). Any other product tagged
+ * "seeds" in the database (the Roasted Super Seed Mix) is dropped from the category on the storefront; with no other
+ * category it is no longer listed, but its product page, carts and past orders keep working. No database change.
+ */
+export const SEED_VARIETIES = ["pumpkin-seeds", "watermelon-seeds", "sunflower-seeds", "muskmelon-seeds", "chia-seeds", "sabja-seeds", "flax-seeds"] as const;
+
+export const isSeedVariety = (slug: string) => (SEED_VARIETIES as readonly string[]).includes(slug);
+
+/** The categories a product is shown under on the storefront. */
+export const storefrontCategories = (slug: string, cats: readonly CategorySlug[]): CategorySlug[] =>
+  cats.filter((c) => c !== "seeds" || isSeedVariety(slug));
+

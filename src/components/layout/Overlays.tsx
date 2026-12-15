@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { categoryMap } from "@/data/categories";
+import { packChoices } from "@/data/pack-weights";
 import { site } from "@/config/site";
 import { cartCount, cartSubtotal, syncCartWithServer, useCart } from "@/store/cart";
 import { useUI } from "@/store/ui";
@@ -181,6 +182,7 @@ export function QuickView() {
   }, [p]);
 
   const variant = p?.variants[vi];
+  const packs = p ? packChoices(p) : null;
   const imgs = p
     ? ([variant?.image ?? p.images.lifestyle, p.images.front, p.images.back].filter(Boolean) as string[])
     : [];
@@ -238,22 +240,27 @@ export function QuickView() {
                 <h2 className="mt-2 text-[clamp(2.4rem,4.5vw,3.6rem)] leading-[0.88]">{p.name}</h2>
                 <p className="script mt-1 text-[26px] text-leaf">{p.tagline}</p>
                 <p className="mt-3 text-[14px] text-forest/80">{p.description}</p>
-                {p.variants.length > 1 && (
+                {packs && (
                   <div className="mt-5">
-                    <span className="label">Pack size</span>
-                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Pack size">
-                      {p.variants.map((v, i) => (
+                    <span className="label">{packs.title}</span>
+                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={packs.title}>
+                      {packs.choices.map(({ key, label, index }) => (
                         <button
-                          key={v.id}
+                          key={key}
                           role="radio"
-                          aria-checked={i === vi}
+                          aria-checked={index !== null && index === vi}
+                          disabled={index === null}
                           onClick={() => {
-                            setVi(i);
+                            if (index === null) return;
+                            setVi(index);
                             setImg(0);
                           }}
-                          className={cn("rounded-full border-[1.5px] px-4 py-2 text-[13px] transition-colors", i === vi ? "border-forest bg-forest text-cream" : "border-forest/30 hover:border-forest")}
+                          className={cn(
+                            "rounded-full border-[1.5px] px-4 py-2 text-[13px] transition-colors",
+                            index === null ? "cursor-not-allowed border-dashed border-forest/20 text-forest/40" : index === vi ? "border-forest bg-forest text-cream" : "border-forest/30 hover:border-forest",
+                          )}
                         >
-                          {v.label} · {formatPrice(v.price)}
+                          {label} · {index === null ? "Not available" : formatPrice(p.variants[index].price)}
                         </button>
                       ))}
                     </div>

@@ -36,7 +36,9 @@ describe("security headers (M9-T3)", () => {
   });
 
   it("never allows eval or websockets in production, only in dev", () => {
-    expect(contentSecurityPolicy()).not.toContain("unsafe-eval");
+    // JavaScript eval stays blocked; only WebAssembly compilation is allowed (the preloader's physics engine, ADR 0028)
+    expect(contentSecurityPolicy()).not.toContain("'unsafe-eval'");
+    expect(contentSecurityPolicy()).toMatch(/script-src [^;]*'wasm-unsafe-eval'/);
     expect(contentSecurityPolicy()).not.toMatch(/\bwss?:/);
     expect(contentSecurityPolicy({ dev: true })).toContain("'unsafe-eval'");
     expect(contentSecurityPolicy({ dev: true })).not.toContain("upgrade-insecure-requests");

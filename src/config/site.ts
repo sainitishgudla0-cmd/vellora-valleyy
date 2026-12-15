@@ -7,12 +7,11 @@ export const site = {
   name: "Velora Valley",
   company: "Anantha Food Products",
   tagline: "Nature's Finest. Delivered to Your Table.",
-  description:
-    "Premium dry fruits, nuts, dates, seeds, ready-to-cook foods, biscuits and fruit products from Velora Valley by Anantha Food Products, Anantapur.",
+  description: "Premium dry fruits, nuts, seeds, dates and chocolates from Velora Valley by Anantha Food Products, Anantapur.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   /** Brochure cover line describing the business */
   manufacturerLine:
-    "Manufacturers, processors and packers of ready-to-cook foods (chapati, parota), ragi malt, dry fruits, jams, tutti frutti, candied karonda cherry, all types of dates, mixed jellies, biscuits, chocolates and all types of seeds.",
+    "Manufacturers, processors and packers of dry fruits, nuts, all types of dates and seeds, chocolates, jams, tutti frutti, candied karonda cherry and mixed jellies.",
   address: {
     line1: "2-29-1 KM Colony, JNTU Road",
     city: "Anantapur",
@@ -20,8 +19,13 @@ export const site = {
     pincode: "515002",
     country: "India",
   },
+  /**
+   * Opening hours for visitors. Not stated in the brochure, so left empty and not shown anywhere.
+   * Fill in once confirmed, e.g. "Mon–Sat · 9:30 am – 6:30 pm", and the Our Story "Come find us" section shows it.
+   */
+  hours: "" as string,
   phones: ["+91 7032405058", "+91 8978832289", "+91 9381411247"],
-  email: "ananthafoodproductsco@gmail.com",
+  email: "business@veloravalley.com",
   website: "www.veloravalley.com",
   fssaiLicense: "10126013000012",
   /** Brochure lists "@veloravalley" on Facebook, Instagram and X; verify the URLs before launch. */
@@ -58,7 +62,7 @@ export const nav = [
   { label: "Nuts & Seeds", href: "/shop?category=nuts,seeds", menu: "nuts-seeds" as const },
   { label: "Dates", href: "/shop?category=dates", menu: "dates" as const },
   { label: "Our Story", href: "/our-story" },
-  { label: "Quality", href: "/quality" },
+  { label: "Loyalty Points", href: "/loyalty-points" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -66,7 +70,28 @@ export type NavItem = (typeof nav)[number];
 
 /**
  * Testimonials. The brochure contains no customer reviews, so this list is empty.
- * Add real, approved quotes here and the testimonial section renders them automatically:
- *   { quote: "...", name: "First L.", context: "Hyderabad", rating: 5 }
+ * Add real, approved quotes here and the review showcase on the home page renders them automatically:
+ *   { quote: "...", name: "Priya S.", context: "Hyderabad", rating: 5, product: "kimia-dates", theme: "Gifting experiences" }
+ * Only publish what the customer agreed to share. Names are shown as first name + initial whatever is entered here;
+ * never put emails or phone numbers in these fields.
  */
-export const testimonials: { quote: string; name: string; context?: string; rating?: number }[] = [];
+export interface Testimonial {
+  quote: string;
+  name: string;
+  /** city or region, if the customer agreed to show it */
+  context?: string;
+  /** 1-5, the customer's own rating */
+  rating?: number;
+  /** slug of the product the review is about (src/data/products.ts) */
+  product?: string;
+  /** true only when the review was matched to a real order */
+  verified?: boolean;
+  /** presentation category shown in the review stepper, e.g. "Everyday favourites" */
+  theme?: string;
+  /** the customer's own milestone, as they told it, e.g. "Third order" or "Ordered for Diwali gifting" */
+  milestone?: string;
+  /** customer photo or video under /public, shared with the customer's permission */
+  image?: string;
+  video?: string;
+}
+export const testimonials: Testimonial[] = [];

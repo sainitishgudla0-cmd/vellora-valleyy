@@ -1,0 +1,9 @@
+{
+  "$comment": "Identity of the ONLY database `npm run dev:local` may use. Ids and host names, not secrets. Credentials live in .env.development.local (gitignored). Verified 2026-12-13 from the database's own neon.* settings.",
+  "neonProjectName": "velora-valley-db",
+  "neonProjectId": "empty-mode-98067643",
+  "branchName": "demo-3d",
+  "branchId": "br-morning-field-aokbz7r9",
+  "endpointId": "ep-empty-butterfly-aos3lce8",
+  "database": "neondb"
+}

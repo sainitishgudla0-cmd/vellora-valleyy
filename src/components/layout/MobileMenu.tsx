@@ -2,9 +2,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { nav, site } from "@/config/site";
-import { categories } from "@/data/categories";
+import { visibleCategories } from "@/data/categories";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/format";
 import { IconChevron, IconMail, IconPhone, IconUser } from "@/components/ui/Icons";
@@ -15,15 +15,19 @@ export function MobileMenu({ products }: { products: MenuProduct[] }) {
   const { menuOpen, setMenu } = useUI();
   const [expanded, setExpanded] = useState<string | null>(null);
 
+  // lock while open; unlock only when it closes after being open. (Releasing on the first render would undo any other
+  // lock already in place, such as the homepage intro's, because the header hydrates after the page.)
+  const wasOpen = useRef(false);
   useEffect(() => {
     const l = getLenis();
     if (menuOpen) {
       l?.stop();
       document.documentElement.style.overflow = "hidden";
-    } else {
+    } else if (wasOpen.current) {
       l?.start();
       document.documentElement.style.overflow = "";
     }
+    wasOpen.current = menuOpen;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -41,7 +45,7 @@ export function MobileMenu({ products }: { products: MenuProduct[] }) {
           animate={{ clipPath: "circle(150% at 92% 4%)" }}
           exit={{ clipPath: "circle(0% at 92% 4%)", transition: { duration: 0.45, ease: [0.76, 0, 0.24, 1] } }}
           transition={{ duration: 0.7, ease: [0.76, 0, 0.24, 1] }}
-          className="grain fixed inset-0 z-[45] overflow-y-auto bg-forest pb-10 pt-[104px] text-cream lg:hidden"
+          className="grain fixed inset-0 z-[45] overflow-y-auto bg-forest pb-10 pt-[calc(var(--strip-h)+var(--header-h)+20px)] text-cream lg:hidden"
           data-lenis-prevent
         >
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[40vh] opacity-30">
@@ -57,7 +61,7 @@ export function MobileMenu({ products }: { products: MenuProduct[] }) {
               const menu = "menu" in item ? item.menu : null;
               const sub =
                 menu === "shop"
-                  ? categories.map((c) => ({ href: `/shop?category=${c.slug}`, label: c.name }))
+                  ? visibleCategories.map((c) => ({ href: `/shop?category=${c.slug}`, label: c.label }))
                   : menu
                     ? products
                         .filter((p) =>

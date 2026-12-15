@@ -20,7 +20,12 @@ India-focused D2C + wholesale e-commerce for Anantha Food Products. Next.js 16 A
 | Focused tests | `npx vitest run tests/unit/<file>` |
 | Milestone gate (disposable DB) | `TEST_TARGET=disposable APP_ENV=test DATABASE_URL=… npm run verify:full` |
 | New migration | `npm run db:migrate:dev -- --name <change>` (guarded) |
-| Dev server | `npm run dev` |
+| Run the app locally (verified Neon dev branch) | `npm run dev:local` |
+| Dev DB check / status / migrate / seed | `npm run db:dev:check` · `db:dev:status` · `db:dev:migrate` · `db:dev:seed` |
+
+## Local development database (ADR 0026)
+- "Run locally", "start the dev server", "test the site locally": use `npm run dev:local`. It reads `.env.development.local` only, proves the database is Neon `velora-valley-db` / `demo-3d` (`config/dev-database.json`) from its own `neon.*` settings, refuses production, checks migrations and the Prisma client, then starts `next dev`.
+- If it fails, report its diagnostic and stop. Never ask for a connection string, never use another database or production as a fallback, never read `.env`/`.env.local`.
 
 ## Hard safety rules
 1. Never commit to or merge into `main`. Work on `backend/<milestone>` branches and integrate by direct fast-forward into `backend/development` (see Workflow). **Never open a pull request** (no `gh pr create`, no create-pr command) unless the user explicitly asks for one in that message.

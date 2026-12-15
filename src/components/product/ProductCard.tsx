@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ProductView } from "@/data/types";
 import { categoryMap } from "@/data/categories";
+import { packChoices } from "@/data/pack-weights";
 import { cn, formatPrice } from "@/lib/format";
 import { useUI } from "@/store/ui";
 import { IconArrowRight, IconEye } from "@/components/ui/Icons";
@@ -28,6 +29,7 @@ export function ProductCard({
 }) {
   const [vi, setVi] = useState(0);
   const variant = product.variants[vi];
+  const packs = packChoices(product);
   const openQuickView = useUI((s) => s.openQuickView);
   const primary = variant.image ?? product.images.lifestyle;
   const secondary = product.images.front && !variant.image ? product.images.front : null;
@@ -42,22 +44,22 @@ export function ProductCard({
         className,
       )}
     >
-      <div className="flex h-full flex-col rounded-[10px] border-[1.5px] border-forest/70 p-3 sm:p-3.5">
+      <div className="flex h-full flex-col rounded-[10px] border-[1.5px] border-forest/70 p-3 max-[479px]:p-2 sm:p-3.5">
         {/* top row */}
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <Link
             href={`/shop?category=${product.primaryCategory}`}
-            className="eyebrow rounded-full border border-forest/30 px-2.5 py-1 text-[10px] transition-colors hover:border-forest hover:bg-forest hover:text-cream"
+            className="eyebrow truncate rounded-full border border-forest/30 px-2.5 py-1 text-[10px] transition-colors max-[479px]:px-2 max-[479px]:text-[9px] hover:border-forest hover:bg-forest hover:text-cream"
           >
             {categoryMap[product.primaryCategory]?.short}
           </Link>
           <button
             type="button"
             onClick={() => openQuickView(product)}
-            className="flex h-8 items-center gap-1.5 rounded-full bg-forest px-3 text-[11px] text-cream transition-all duration-500 ease-out-expo hover:bg-forest-logo lg:translate-y-1 lg:opacity-0 lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100 lg:focus-visible:opacity-100"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-forest px-3 text-[11px] text-cream max-[479px]:w-8 max-[479px]:justify-center max-[479px]:px-0 transition-all duration-500 ease-out-expo hover:bg-forest-logo lg:translate-y-1 lg:opacity-0 lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100 lg:focus-visible:opacity-100"
             aria-label={`Quick view ${product.name}`}
           >
-            <IconEye width={14} height={14} /> Quick view
+            <IconEye width={14} height={14} /> <span className="max-[479px]:sr-only">Quick view</span>
           </button>
         </div>
 
@@ -90,25 +92,31 @@ export function ProductCard({
 
         {/* title */}
         <Link href={href} className="mt-3 block">
-          <h3 className="text-[clamp(1.5rem,2.1vw,1.9rem)] leading-[0.92] transition-colors group-hover/card:text-leaf">{product.name}</h3>
-          <p className="mt-1 text-[12px] text-forest/65">{product.tagline}</p>
+          <h3 className="text-[clamp(1.5rem,2.1vw,1.9rem)] leading-[0.92] transition-colors group-hover/card:text-leaf max-[479px]:text-[1.15rem]">{product.name}</h3>
+          <p className="mt-1 text-[12px] text-forest/65 max-[479px]:text-[11px]">{product.tagline}</p>
         </Link>
 
         {/* pack chips */}
-        {product.variants.length > 1 && (
-          <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Pack size">
-            {product.variants.map((v, i) => (
+        {packs && (
+          <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={packs.title}>
+            {packs.choices.map(({ key, label, index }) => (
               <button
-                key={v.id}
+                key={key}
                 role="radio"
-                aria-checked={i === vi}
-                onClick={() => setVi(i)}
+                aria-checked={index !== null && index === vi}
+                disabled={index === null}
+                title={index === null ? `${label}: not available` : undefined}
+                onClick={() => index !== null && setVi(index)}
                 className={cn(
                   "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
-                  i === vi ? "border-forest bg-forest text-cream" : "border-forest/30 hover:border-forest",
+                  index === null
+                    ? "cursor-not-allowed border-dashed border-forest/20 text-forest/40"
+                    : index === vi
+                      ? "border-forest bg-forest text-cream"
+                      : "border-forest/30 hover:border-forest",
                 )}
               >
-                {v.label}
+                {label}
               </button>
             ))}
           </div>
@@ -119,22 +127,22 @@ export function ProductCard({
           <dl className="grid grid-cols-2 border-y-[1.5px] border-dashed border-forest/30 py-2.5 text-center">
             <div className="border-r-[1.5px] border-dashed border-forest/30">
               <dt className="text-[10px] uppercase tracking-wider text-forest/60">Pack</dt>
-              <dd className="display text-[22px] leading-none">{variant.label.replace(/\s*\(.*\)/, "")}</dd>
+              <dd className="display text-[22px] leading-none max-[479px]:text-[16px]">{variant.label.replace(/\s*\(.*\)/, "")}</dd>
             </div>
             <div>
               <dt className="text-[10px] uppercase tracking-wider text-forest/60">{variant.price === variant.mrp ? "MRP" : "Price"}</dt>
-              <dd className="display text-[22px] leading-none">
+              <dd className="display text-[22px] leading-none max-[479px]:text-[16px]">
                 {formatPrice(variant.price)}
                 {variant.price < variant.mrp && <s className="ml-1 font-mono text-[11px] font-normal text-forest/50">{formatPrice(variant.mrp)}</s>}
               </dd>
             </div>
           </dl>
           <div className="mt-3 flex items-center gap-2">
-            <AddToCartButton product={product} variant={variant} size="sm" className="flex-1" />
+            <AddToCartButton product={product} variant={variant} size="sm" className="flex-1 max-[479px]:px-2 max-[479px]:text-[13px]" />
             <Link
               href={href}
               aria-label={`View ${product.name}`}
-              className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-forest/30 transition-all duration-500 ease-out-expo hover:-rotate-45 hover:border-forest hover:bg-forest hover:text-cream"
+              className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-forest/30 max-[479px]:hidden transition-all duration-500 ease-out-expo hover:-rotate-45 hover:border-forest hover:bg-forest hover:text-cream"
             >
               <IconArrowRight width={16} />
             </Link>

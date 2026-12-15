@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getProducts, parseCatalogQuery } from "@/lib/catalog";
-import { categoryMap } from "@/data/categories";
+import { categoryMap, isListed } from "@/data/categories";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ShopClient } from "@/components/shop/ShopClient";
 import type { CategorySlug } from "@/data/types";
@@ -18,12 +18,12 @@ function titleFor(cats?: CategorySlug[]) {
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
   const q = parseCatalogQuery(await searchParams);
   const t = titleFor(q.categories);
-  return { title: t === "Shop all" ? "Shop" : t, description: "Shop Velora Valley dry fruits, nuts, dates, seeds, ready-to-cook foods, biscuits, chocolates and fruit products." };
+  return { title: t === "Shop all" ? "Shop" : t, description: "Shop Velora Valley dry fruits, nuts, seeds, dates and chocolates." };
 }
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<SP> }) {
   const q = parseCatalogQuery(await searchParams);
-  const products = await getProducts();
+  const products = (await getProducts()).filter(isListed);
   const single = q.categories?.length === 1 ? categoryMap[q.categories[0]] : null;
 
   return (
@@ -35,7 +35,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         intro={
           single?.blurb ?? (
             <>
-              Dry fruits, nuts, dates, seeds, ready-to-cook foods, biscuits, chocolates and fruit products from Velora Valley.{" "}
+              Dry fruits, nuts, seeds, dates and chocolates from Velora Valley.{" "}
               <span className="text-forest/60">Prices shown are brochure MRPs, inclusive of all taxes.</span>
             </>
           )

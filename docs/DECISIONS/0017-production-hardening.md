@@ -15,4 +15,5 @@
   - A preview deployment without `PRODUCTION_DB_HOSTS` set will fail to build until the operator adds it. That is the point.
   - Rate-limit counters now persist across restarts and deploys; `npm run db:cleanup-tests` clears them on a disposable database so a re-run of the smoke test does not inherit a spent window.
   - CSP will block any new third-party script, font, image host or frame until it is added to `config/security-headers.mjs` (with a test). Adding a payment or analytics vendor is therefore a deliberate, reviewed change.
+- **Amended by ADR 0028 (2026-12-14, owner-approved):** production `script-src` also carries `'wasm-unsafe-eval'` (WebAssembly compilation only, for the homepage preloader's physics engine); JavaScript `'unsafe-eval'` remains dev-only.
 - **Follow-ups (need a decision):** monitoring/alerting vendor; RPO/RTO targets; nonce-based CSP; HSTS `includeSubDomains`/`preload` once the domain is fixed; self-hosting fonts (removes the build-time Google Fonts fetch that has flaked CI three times: a frontend change); credit notes and the other M7 gaps are unchanged.

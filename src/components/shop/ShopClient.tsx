@@ -2,7 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { categories } from "@/data/categories";
+import { categories, visibleCategories } from "@/data/categories";
 import type { CategorySlug, ProductView } from "@/data/types";
 import { ProductCard } from "@/components/product/ProductCard";
 import { IconClose, IconSearch } from "@/components/ui/Icons";
@@ -100,7 +100,7 @@ export function ShopClient({ products, initial }: { products: ProductView[]; ini
       <fieldset>
         <legend className="label">Categories</legend>
         <ul className="mt-2 space-y-1">
-          {categories.map((c) => {
+          {visibleCategories.map((c) => {
             const on = state.cats.includes(c.slug);
             return (
               <li key={c.slug}>
@@ -117,7 +117,7 @@ export function ShopClient({ products, initial }: { products: ProductView[]; ini
                       <path d="m5 12.5 4.5 4.5L19 7.5" />
                     </svg>
                   </span>
-                  <span className="flex-1 text-[13.5px]">{c.name}</span>
+                  <span className="flex-1 text-[13.5px]">{c.label}</span>
                   <span className="text-[11px] text-forest/50">{counts[c.slug] ?? 0}</span>
                 </label>
               </li>
@@ -159,7 +159,7 @@ export function ShopClient({ products, initial }: { products: ProductView[]; ini
   return (
     <div className="container-site pb-24">
       {/* toolbar */}
-      <div className="sticky top-[84px] z-20 -mx-4 mb-8 flex items-center justify-between gap-3 bg-cream/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-0">
+      <div className="sticky top-[calc(var(--header-h)+8px)] z-20 -mx-4 mb-8 flex items-center justify-between gap-3 bg-cream/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-0">
         <p className="text-[13px] text-forest/70" aria-live="polite">
           <span className="font-medium text-forest">{results.length}</span> {results.length === 1 ? "product" : "products"}
         </p>
@@ -186,7 +186,7 @@ export function ShopClient({ products, initial }: { products: ProductView[]; ini
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[250px_1fr]">
         <aside className="hidden lg:block">
-          <div className="sticky top-[110px]">{Filters}</div>
+          <div className="sticky top-[calc(var(--header-h)+34px)]">{Filters}</div>
         </aside>
 
         <div>
@@ -212,7 +212,7 @@ export function ShopClient({ products, initial }: { products: ProductView[]; ini
               </button>
             </div>
           ) : (
-            <motion.ul layout className="grid grid-cols-1 gap-5 min-[480px]:grid-cols-2 xl:grid-cols-3">
+            <motion.ul layout className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-5 xl:grid-cols-3">
               <AnimatePresence mode="popLayout">
                 {results.map((p, i) => (
                   <motion.li
@@ -222,6 +222,8 @@ export function ShopClient({ products, initial }: { products: ProductView[]; ini
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
                     transition={{ duration: 0.55, delay: Math.min(i, 8) * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                    // phones: two to a row; an odd last card sits centred on its own row
+                    className={i === results.length - 1 && results.length % 2 === 1 ? "max-md:col-span-2 max-md:mx-auto max-md:w-[calc(50%-0.375rem)]" : undefined}
                   >
                     <ProductCard product={p} priority={i < 3} tone={(["light", "sage", "butter"] as const)[i % 3]} />
                   </motion.li>

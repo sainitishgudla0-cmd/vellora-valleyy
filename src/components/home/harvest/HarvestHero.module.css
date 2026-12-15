@@ -1,0 +1,123 @@
+/* The Harvest Valley (ADR 0036). Three compositions share one markup: phones (--t-*), portrait tablets (--m-*) and
+   landscape screens (--w-*). The stage holds the hills and the packs in the picture's own proportions, standing on the
+   hero's bottom edge; the sky takes whatever height is left. */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #0d2e20;
+  color: theme("colors.cream.light");
+  container-type: size;
+  height: max(calc(100svh - 56px), 160vw);
+  max-height: 224vw;
+}
+
+/* ── sky ── */
+.sky { position: absolute; inset: 0; background: linear-gradient(#0b2a1d 0%, #124030 34%, #2c6443 58%, #6f8a4c 78%); }
+.glow {
+  position: absolute; left: 50%; bottom: 0; width: 150cqw; height: 88cqh; transform: translateX(-50%);
+  background: radial-gradient(50% 62% at 50% 62%, rgb(255 226 150), rgb(246 196 84 / 0.72) 30%, rgb(230 172 22 / 0.2) 62%, transparent 80%);
+  animation: dawn 2.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.arcs { position: absolute; left: 50%; bottom: 46cqh; width: 190cqw; transform: translateX(-50%); color: theme("colors.gold.light"); opacity: 0.3; }
+
+/* ── the stage ── */
+.stage {
+  --sw: max(102cqw, calc(100cqh * 0.53));
+  position: absolute; bottom: 0; left: 50%; width: var(--sw); height: calc(var(--sw) / var(--t-ratio)); margin-left: calc(var(--sw) / -2);
+}
+.plane { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+.hill {
+  position: absolute; inset-inline: 0; top: var(--t-top); height: var(--t-h);
+  animation: grow 1.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 70ms) both;
+}
+.hill img { display: block; width: 100%; height: 100%; }
+/* morning air lying between the hills */
+.mist {
+  position: absolute; inset-inline: -12%; top: 40%; height: 30%; pointer-events: none;
+  background: radial-gradient(38% 46% at 30% 60%, rgb(255 236 186 / 0.34), transparent 100%), radial-gradient(42% 40% at 70% 66%, rgb(255 236 186 / 0.3), transparent 100%);
+  animation: drift 19s ease-in-out infinite alternate;
+}
+.mistLow { top: 56%; height: 24%; opacity: 0.4; animation-duration: 27s; animation-direction: alternate-reverse; }
+
+/* ── the packs ── */
+.pack {
+  position: absolute; left: var(--t-x); bottom: var(--t-b); width: var(--t-w); display: block; transform: translateX(-50%); pointer-events: auto; outline: none;
+}
+.rise { display: block; animation: rise 1.35s cubic-bezier(0.16, 1, 0.3, 1) calc(0.35s + var(--i) * 90ms) both; }
+.photo { display: block; width: 100%; height: auto; transform-origin: 50% 90%; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); filter: brightness(0.97) saturate(1.04) drop-shadow(0 10px 12px rgb(20 22 8 / 0.38)); }
+.tag {
+  position: absolute; left: 50%; bottom: calc(100% + 10px); padding: 0.5em 0.9em; white-space: nowrap; pointer-events: none;
+  background: theme("colors.cream.light"); color: theme("colors.forest.deep"); font: italic 13.5px/1 var(--font-serif); border-radius: 3px;
+  opacity: 0; transform: translate(-50%, 10px); transition: opacity 0.3s, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pack:focus-visible .photo { outline: 2.5px solid theme("colors.gold.light"); outline-offset: 4px; border-radius: 6px; }
+.pack:focus-visible .tag { opacity: 1; transform: translate(-50%, 0); }
+@media (hover: hover) {
+  .pack:hover .photo { transform: translateY(-5%) rotate(-1deg); }
+  .pack:hover .tag { opacity: 1; transform: translate(-50%, -8px); }
+}
+
+/* ── the words ── */
+.copy { position: absolute; inset: 0; text-align: center; pointer-events: none; padding-top: clamp(16px, 3cqh, 44px); }
+.eyebrow {
+  display: flex; align-items: center; justify-content: center; gap: 0.9em; margin: 0;
+  font: 500 min(10.5px, 2.62cqw) / 1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: theme("colors.butter");
+}
+.eyebrow i { width: 4px; height: 4px; rotate: 45deg; background: theme("colors.gold.DEFAULT"); }
+.h1 {
+  margin: clamp(10px, 2cqh, 26px) 0 0; font-size: min(26.6cqw, 14.2cqh); line-height: 0.8; letter-spacing: -0.015em; color: theme("colors.cream.light");
+  animation: sunrise 1.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.h1 span { display: block; }
+.lead { position: relative; z-index: 12; } /* in front of the mountains, behind the packs */
+.slogan {
+  margin: clamp(10px, 2cqh, 24px) 0 0; font: italic 400 min(7.4cqw, 4.6cqh) / 1.1 var(--font-serif); font-variation-settings: "SOFT" 100, "WONK" 1; color: theme("colors.cream.light"); text-shadow: 0 1px 16px rgb(11 42 29 / 0.6), 0 0 3px rgb(11 42 29 / 0.35);
+  animation: sunrise 1.7s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+.action { position: absolute; inset-inline: 20px; bottom: max(14px, 2.2cqh); z-index: 60; display: flex; justify-content: center; pointer-events: none; }
+.cta { pointer-events: auto; width: 100%; max-width: 420px; gap: 12px; }
+
+/* ── portrait tablets ── */
+@media (min-width: 600px) {
+  .hero { height: max(calc(100svh - 56px), 118vw); max-height: 150vw; }
+  .stage { --sw: max(102cqw, calc(100cqh * 0.76)); height: calc(var(--sw) / var(--m-ratio)); }
+  .hill { top: var(--m-top); height: var(--m-h); }
+  .pack { left: var(--m-x); bottom: var(--m-b); width: var(--m-w); }
+  .eyebrow { font-size: 13px; }
+  .h1 { font-size: min(21.5cqw, 17cqh); }
+  .lead { position: relative; z-index: 12; } /* in front of the mountains, behind the packs */
+.slogan { font-size: min(5.2cqw, 4.2cqh); }
+}
+
+/* ── landscape screens ── */
+@media (min-aspect-ratio: 1/1) {
+  .hero { height: max(calc(100svh - 76px), 53.4vw); max-height: 74vw; }
+  .arcs { width: 104cqw; bottom: 34cqh; }
+  .glow { width: 100cqw; height: 100cqh; }
+  .stage { --sw: 101cqw; height: calc(var(--sw) / var(--w-ratio)); }
+  .hill { top: var(--w-top); height: var(--w-h); }
+  .pack { left: var(--w-x); bottom: var(--w-b); width: var(--w-w); }
+  .mist { top: 44%; height: 28%; }
+  .mistLow { top: 62%; height: 20%; }
+  /* the words are set against the mountains, so they follow the picture's scale and its bottom edge */
+  .copy { inset: auto 0 0; height: calc(101cqw / var(--w-ratio)); padding: 0; }
+  .title { position: absolute; inset-inline: 0; bottom: 69.4%; }
+  .eyebrow { font-size: clamp(10px, 0.9cqw, 17px); }
+  .h1 { font-size: 14.1cqw; margin-top: 1.5cqw; line-height: 0.74; }
+  .h1 span { display: inline-block; }
+  .lead { position: absolute; inset-inline: 0; top: 35.4%; }
+  .lead { position: relative; z-index: 12; } /* in front of the mountains, behind the packs */
+.slogan { font-size: 2.5cqw; margin: 0; }
+  .action { inset-inline: 0; bottom: auto; top: calc(100cqh - 101cqw / var(--w-ratio) * 0.562); }
+  .cta { width: auto; font-size: clamp(15px, 1.4cqw, 26px); padding: 0.72em 1.5em; }
+}
+
+@keyframes grow { from { transform: translateY(26%); } }
+@keyframes rise { from { transform: translateY(72%); } }
+@keyframes sunrise { from { transform: translateY(58%); } }
+@keyframes dawn { from { opacity: 0.2; transform: translateX(-50%) translateY(22%); } }
+@keyframes drift { from { transform: translateX(-4%); } to { transform: translateX(5%); } }
+@media (prefers-reduced-motion: reduce) {
+  .hill, .rise, .h1, .slogan, .glow, .mist { animation: none; }
+}
