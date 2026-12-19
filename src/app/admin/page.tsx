@@ -60,6 +60,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <h1 className="text-display-sm">Dashboard</h1>
         </div>
         <div className="flex items-center gap-5">
+          <Link href="/admin/insights" className="text-[13px] font-medium underline" data-testid="admin-insights-link">
+            Insights
+          </Link>
           <span className="text-[12px] text-forest/60" data-testid="admin-identity">
             {admin.legacy ? "Shared password" : `${admin.label} · ${admin.role}`}
           </span>
