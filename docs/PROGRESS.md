@@ -17,6 +17,10 @@ _Read this first in a new session. Keep it under ~80 lines. Scope and AC per tas
 - **RC report:** `docs/M11-RC-REPORT.md` (release candidate = `backend/development` @ `9318de2`, CI 44803819279; commits, evidence, blockers, risks). **Release procedure prepared 2026-11-21:** `main` fix `4d2a80a` verified (no build-time writes), not promoted (production project's Git connection unknown); `RELEASE.md` A0 + the report's ordered operator sequence. No feature work until the operator steps start.
 - Blocked on others: offline-payment policy (business, ADR 0024), providers/rates/counts (business), Vercel/Neon/Razorpay steps (operator). Staff guide: `HANDOVER.md`.
 
+## Admin insights dashboard (branch `backend/m12-admin-insights`, PR to `backend/development`, requested by the owner 2026-12-19)
+- New internal page `/admin/insights` (`admin:read`, same sign-in as `/admin`; linked from the admin header): glass-style light/dark dashboard with KPI tiles (gross sales, orders, average order, collected share, returning customers, each vs the previous period), daily sales/orders chart, order pipeline, sales by state, top products, recent activity, channel and payment mix, orders by IST hour; 7/30/90-day ranges. Read-only; test orders excluded; no new dependencies, no API route.
+- Pure aggregation in `src/lib/ops/insights.ts` (unit tests `tests/unit/insights.test.ts`), loader `src/lib/ops/insights-data.ts`. Checked in the browser on a throwaway DB with demo orders (desktop, mobile, dark/light).
+
 ## Next up
 | Task | Status | Notes |
 |---|---|---|
