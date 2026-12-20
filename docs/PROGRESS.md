@@ -20,6 +20,7 @@ _Read this first in a new session. Keep it under ~80 lines. Scope and AC per tas
 ## Admin insights dashboard (branch `backend/m12-admin-insights`, PR to `backend/development`, requested by the owner 2026-12-19)
 - New internal page `/admin/insights` (`admin:read`, same sign-in as `/admin`; linked from the admin header): glass-style light/dark dashboard with KPI tiles (gross sales, orders, average order, collected share, returning customers, each vs the previous period), daily sales/orders chart, order pipeline, sales by state, top products, recent activity, channel and payment mix, orders by IST hour; 7/30/90-day ranges. Read-only; test orders excluded; no new dependencies, no API route.
 - Pure aggregation in `src/lib/ops/insights.ts` (unit tests `tests/unit/insights.test.ts`), loader `src/lib/ops/insights-data.ts`. Checked in the browser on a throwaway DB with demo orders (desktop, mobile, dark/light).
+- 2026-12-19 CI `npm audit --audit-level=high` began failing on new advisories (cross-spawn critical, Windows-only; typescript-eslint low): `npm audit fix` (no `--force`, lockfile only) -> cross-spawn 7.1.2, typescript-eslint 8.76.0; 7 low advisories remain (below CI threshold). Dev tooling only; verify green.
 
 ## Next up
 | Task | Status | Notes |
