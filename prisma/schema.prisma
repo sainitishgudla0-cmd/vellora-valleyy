@@ -30,9 +30,37 @@ model Product {
   featured        Boolean   @default(false)
   active          Boolean   @default(true)
   sortOrder       Int       @default(0)
+  /// Set on the first content change made in the admin (ADR 0026). The catalogue seed never overwrites such a product.
+  adminEditedAt   DateTime?
   variants        Variant[]
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+}
+
+/// A photo or video uploaded in the admin (ADR 0026). The file itself lives in Vercel Blob (or on disk in dev/test).
+model MediaAsset {
+  id          String   @id @default(cuid())
+  /// "image" | "video" (DB CHECK)
+  kind        String
+  url         String   @unique
+  /// original file name, for display only
+  name        String
+  contentType String
+  sizeBytes   Int
+  width       Int?
+  height      Int?
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Editable page content, one JSON document per key (ADR 0026). No row = the built-in default from src/data.
+model SiteContent {
+  key       String   @id
+  value     String
+  updatedBy String
+  updatedAt DateTime @updatedAt
 }
 
 model Variant {

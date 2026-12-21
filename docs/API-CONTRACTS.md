@@ -87,6 +87,26 @@ Individual accounts with roles `owner | operations | catalog | viewer`. `401` no
 | `PATCH /api/admin/enquiries/[id]` | `{ status: new|in_progress|closed }` | `200 { ok }` · `404` |
 | `DELETE /api/admin/test-data` | — | `200 { ok, orders, enquiries, subscribers }`: deletes `SMOKE TEST` / `smoke.` records |
 
+## Admin content (ADR 0026; permission `catalog:write` on every route, every change audited)
+Amounts are rupees in requests and paise in responses. Common errors: `401` · `403` · `422 { fields }` · `404` unknown id.
+
+| Route | Body | Response |
+|---|---|---|
+| `POST /api/admin/products` | `{ name, tagline, description, primaryCategory, categories[], images: { lifestyle, front?, back?, cutout?, gallery?[≤8], video? }, uses[≤8], note|null, featured, variants[1-12] }` | `201 { ok, id, slug }` · `409` barcode in use |
+| `PATCH /api/admin/products/[id]` | any product field except `variants`, plus `active` (true restores a deleted product); `images` replaces the whole object | `200 { ok, slug, active }` |
+| `DELETE /api/admin/products/[id]` | — | `200 { ok, slug, active: false }`: hidden from the shop, never erased |
+| `POST /api/admin/products/[id]/variants` | `{ sku, label, weightGrams, price, mrp, shelfLife, hsCode, image|null }` (`price` ≤ `mrp`) | `201 { ok, id }` · `409` barcode in use or 12 packs reached |
+| `PATCH /api/admin/variants/[id]/details` | any of the pack fields above | `200 { ok, id, price, mrp }` · `409` barcode in use · `422` price above MRP |
+| `DELETE /api/admin/variants/[id]/details` | — | `200 { ok }` · `409` last pack, or referenced by orders, quotes, price lists or stock records |
+| `GET /api/admin/media` | — | `200 { mode: "blob"|"local"|"off", media[{ id, kind, url, name, sizeBytes, width, height, createdAt }] }` newest first |
+| `POST /api/admin/media` | multipart `file`: JPG, PNG or WebP up to 4 MB (videos only on the dev/test disk store) | `201 { ok, media }` · `400` no file · `413` · `422` not a photo · `503` no store connected |
+| `DELETE /api/admin/media/[id]` | — | `200 { ok }` · `409` still used by a product, pack or the homepage |
+| `POST /api/admin/media/upload-url` | the Blob SDK's presigned-upload request, path `media/<uuid>.mp4|webm` | `200` presigned upload (one file, ≤60 MB, 30 min) · `503` |
+| `POST /api/admin/media/video` | `{ url, name }` of the video just uploaded | `201 { ok, media }` · `404` · `422` not an MP4/WebM in this store · `503` |
+| `PUT /api/admin/hero` | the full `HeroContent` (`src/data/hero.ts`); links must be paths on this site | `200 { ok }` |
+
+`GET /api/media/[name]` serves dev/test disk uploads; always `404` in preview and production.
+
 ## Pages with backend reads
 `/order/[number]?t=<accessToken>` (404 without the matching token) · `/admin?tab=orders|enquiries|products` · `/checkout` (reads `onlinePaymentsEnabled()`, `site.allowCashOnDelivery`).
 

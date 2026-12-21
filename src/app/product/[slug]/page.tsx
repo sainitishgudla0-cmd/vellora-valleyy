@@ -25,6 +25,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const related = await getRelated(product, 4);
   const cat = categoryMap[product.primaryCategory];
 
+  // `<` is escaped below: names and descriptions are editable in the admin and must not be able to close the script tag
   const ld = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -46,7 +47,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <div className="container-site pb-20 pt-6 md:pt-10">
         <nav aria-label="Breadcrumb" className="mb-6">
           <ol className="flex flex-wrap items-center gap-2 text-[12px] text-forest/60">

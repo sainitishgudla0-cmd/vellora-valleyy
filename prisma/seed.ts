@@ -4,6 +4,8 @@
  * - Existing products keep their admin-edited prices; descriptive fields are refreshed.
  *   Pass --reset-prices to overwrite selling prices with brochure MRPs.
  *
+ * - Products edited or added in the admin (`adminEditedAt`, ADR 0026) are left exactly as staff saved them.
+ *
  * Safety: runs only against a disposable database, unless the operator explicitly confirms a production
  * catalogue sync (APP_ENV=production + CONFIRM_PRODUCTION_DB_HOST=<host>). See docs/RUNBOOK-DATABASE.md.
  */
@@ -26,7 +28,13 @@ const resetPrices = process.argv.includes("--reset-prices");
 
 async function main() {
   let order = 0;
+  const edited = new Set((await db.product.findMany({ where: { adminEditedAt: { not: null } }, select: { slug: true } })).map((p) => p.slug));
   for (const p of products) {
+    if (edited.has(p.slug)) {
+      order++;
+      console.log(`Kept admin-edited product ${p.slug}`);
+      continue;
+    }
     const data = {
       name: p.name,
       tagline: p.tagline,
