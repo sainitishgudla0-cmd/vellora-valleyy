@@ -3,7 +3,17 @@ import type { Prisma, Product, Variant } from "@prisma/client";
 import { db } from "./db";
 import { effectiveInStock } from "./inventory/availability";
 import { isCategorySlug } from "@/data/categories";
-import type { CategorySlug, ProductView } from "@/data/types";
+import { isForeignMediaUrl } from "./media/rules";
+import type { CategorySlug, ProductImages, ProductView } from "@/data/types";
+
+/** Drops media this deployment cannot load (data copied from another store), which would otherwise break the page. */
+function usableImages(json: string): ProductImages {
+  const m = JSON.parse(json) as ProductImages;
+  if (isForeignMediaUrl(m.lifestyle)) m.lifestyle = "/images/brand/valley-wide.webp";
+  for (const k of ["front", "back", "cutout", "video"] as const) if (isForeignMediaUrl(m[k])) delete m[k];
+  if (m.gallery) m.gallery = m.gallery.filter((u) => !isForeignMediaUrl(u));
+  return m;
+}
 
 type ProductWithVariants = Product & { variants: Variant[] };
 
@@ -16,7 +26,7 @@ export function toView(p: ProductWithVariants): ProductView {
     description: p.description,
     primaryCategory: p.primaryCategory as CategorySlug,
     categories: JSON.parse(p.categories),
-    images: JSON.parse(p.images),
+    images: usableImages(p.images),
     uses: JSON.parse(p.uses),
     note: p.note,
     featured: p.featured,
@@ -31,7 +41,7 @@ export function toView(p: ProductWithVariants): ProductView {
         mrp: v.mrp,
         shelfLife: v.shelfLife,
         hsCode: v.hsCode,
-        image: v.image,
+        image: isForeignMediaUrl(v.image) ? null : v.image,
         inStock: effectiveInStock(v),
       })),
   };

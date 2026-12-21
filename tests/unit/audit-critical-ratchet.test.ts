@@ -53,6 +53,11 @@ describe("critical audit ratchet", () => {
       "enquiry.convert": "src/lib/wholesale/accounts.ts",
       "variant.price": "src/app/api/admin/variants/[id]/route.ts",
       "variant.wholesale": "src/app/api/admin/variants/[id]/wholesale/route.ts",
+      // ADR 0026: admin catalogue editing
+      "product.create": "src/lib/content/products.ts",
+      "variant.create": "src/lib/content/products.ts",
+      "variant.details": "src/lib/content/products.ts",
+      "variant.delete": "src/lib/content/products.ts",
     };
     expect(Object.keys(owners).sort()).toEqual([...CRITICAL_AUDIT_ACTIONS].sort());
     for (const [action, file] of Object.entries(owners)) {

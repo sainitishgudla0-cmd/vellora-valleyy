@@ -30,3 +30,6 @@ out
 tests/e2e/__screenshots__/
 test-results/
 playwright-report/
+
+# Uploads of the dev/test disk store (ADR 0026)
+.media/

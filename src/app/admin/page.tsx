@@ -63,6 +63,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Link href="/admin/insights" className="text-[13px] font-medium underline" data-testid="admin-insights-link">
             Insights
           </Link>
+          {admin.can("catalog:write") && (
+            <>
+              <Link href="/admin/homepage" className="text-[13px] font-medium underline" data-testid="admin-homepage-link">
+                Homepage
+              </Link>
+              <Link href="/admin/media" className="text-[13px] font-medium underline" data-testid="admin-media-link">
+                Photos &amp; videos
+              </Link>
+            </>
+          )}
           <span className="text-[12px] text-forest/60" data-testid="admin-identity">
             {admin.legacy ? "Shared password" : `${admin.label} · ${admin.role}`}
           </span>
@@ -200,10 +210,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {tab === "products" && (
         <div className="mt-6">
-          <p className="mb-4 text-[12.5px] text-forest/65">
-            Prices are initialised from brochure MRPs. Changes apply immediately to the shop and to new orders. To add products, edit
-            <code className="mx-1 rounded bg-dough px-1">src/data/products.ts</code> and run <code className="rounded bg-dough px-1">npm run db:seed</code>.
-          </p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[12.5px] text-forest/65">Changes apply to the shop and to new orders straight away.</p>
+            {admin.can("catalog:write") && (
+              <Link href="/admin/products/new" className="rounded-full bg-forest px-4 py-2 text-[12.5px] text-cream" data-testid="add-product">
+                Add product
+              </Link>
+            )}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-[12.5px]">
               <thead className="text-[11px] uppercase tracking-wider text-forest/60">
@@ -220,7 +234,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {products.flatMap((p) =>
                   p.variants.map((v, i) => (
                     <tr key={v.id}>
-                      <td className="py-2.5 pr-3 font-medium">{i === 0 ? p.name : ""}</td>
+                      <td className="py-2.5 pr-3 font-medium">
+                        {i === 0 && (
+                          <>
+                            {p.name}
+                            {!p.active && <span className="ml-2 rounded-full bg-dough px-2 py-0.5 text-[10.5px] font-normal">Deleted</span>}
+                            {admin.can("catalog:write") && (
+                              <Link href={`/admin/products/${p.id}`} className="ml-2 font-normal underline" aria-label={`Edit ${p.name}`}>
+                                Edit
+                              </Link>
+                            )}
+                          </>
+                        )}
+                      </td>
                       <td className="py-2.5 pr-3">{v.label}</td>
                       <td className="py-2.5 pr-3 text-forest/60">{v.sku}</td>
                       <td className="py-2.5 pr-3">{formatPrice(v.mrp)}</td>

@@ -17,13 +17,14 @@ export function ProductDetail({ product }: { product: ProductView }) {
   const variant = product.variants[vi];
 
   const images = useMemo(() => {
-    const list: { src: string; contain: boolean; label: string }[] = [];
+    const list: { src: string; contain: boolean; label: string; video?: boolean }[] = [];
     list.push({ src: variant.image ?? product.images.lifestyle, contain: false, label: `${product.name} ${variant.label}` });
     if (!variant.image) {
       if (product.images.front) list.push({ src: product.images.front, contain: true, label: `${product.name} pack front` });
       if (product.images.back) list.push({ src: product.images.back, contain: true, label: `${product.name} pack back` });
       product.images.gallery?.forEach((g, i) => list.push({ src: g, contain: true, label: `${product.name} — brand image ${i + 1}` }));
     }
+    if (product.images.video) list.push({ src: product.images.video, contain: true, label: `${product.name} video`, video: true });
     return list;
   }, [product, variant]);
   const [active, setActive] = useState(0);
@@ -78,15 +79,19 @@ export function ProductDetail({ product }: { product: ProductView }) {
                 transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                 className="absolute inset-0"
               >
-                <Image
-                  src={img.src}
-                  alt={img.label}
-                  fill
-                  priority
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                  className={cn("transition-transform duration-300 ease-out", img.contain ? "object-contain p-6" : "object-cover")}
-                  style={zoom ? { transform: "scale(1.8)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
-                />
+                {img.video ? (
+                  <video src={img.src} controls playsInline preload="metadata" aria-label={img.label} className="h-full w-full cursor-auto object-contain" />
+                ) : (
+                  <Image
+                    src={img.src}
+                    alt={img.label}
+                    fill
+                    priority
+                    sizes="(min-width: 1024px) 50vw, 100vw"
+                    className={cn("transition-transform duration-300 ease-out", img.contain ? "object-contain p-6" : "object-cover")}
+                    style={zoom ? { transform: "scale(1.8)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
+                  />
+                )}
               </motion.div>
             </AnimatePresence>
             <span className="eyebrow pointer-events-none absolute left-4 top-4 rounded-full bg-cream-light/90 px-3 py-1.5 text-[10px]">
@@ -107,7 +112,11 @@ export function ProductDetail({ product }: { product: ProductView }) {
                     i === active ? "border-forest" : "border-transparent opacity-70 hover:opacity-100",
                   )}
                 >
-                  <Image src={im.src} alt="" fill sizes="80px" className={im.contain ? "object-contain p-1" : "object-cover"} />
+                  {im.video ? (
+                    <span className="flex h-full w-full items-center justify-center bg-forest text-[11px] text-cream">▶ Video</span>
+                  ) : (
+                    <Image src={im.src} alt="" fill sizes="80px" className={im.contain ? "object-contain p-1" : "object-cover"} />
+                  )}
                 </button>
               ))}
             </div>

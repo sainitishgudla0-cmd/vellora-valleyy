@@ -29,6 +29,8 @@ export interface ProductImages {
   cutout?: string;
   /** brand marketing creatives */
   gallery?: string[];
+  /** short product video, shown last in the product page gallery (ADR 0026) */
+  video?: string;
 }
 
 export interface VariantInput {

@@ -69,6 +69,8 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
             ["Orders", "/admin?tab=orders"],
             ["Enquiries", "/admin?tab=enquiries"],
             ["Products", "/admin?tab=products"],
+            ["Homepage", "/admin/homepage"],
+            ["Photos & videos", "/admin/media"],
             ["Operations", "/admin?tab=operations"],
           ].map(([label, href]) => (
             <Link key={href} href={href} className={s.navItem}>

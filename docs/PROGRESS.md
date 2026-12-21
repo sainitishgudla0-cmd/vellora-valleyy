@@ -22,6 +22,13 @@ _Read this first in a new session. Keep it under ~80 lines. Scope and AC per tas
 - Pure aggregation in `src/lib/ops/insights.ts` (unit tests `tests/unit/insights.test.ts`), loader `src/lib/ops/insights-data.ts`. Checked in the browser on a throwaway DB with demo orders (desktop, mobile, dark/light).
 - 2026-12-19 CI `npm audit --audit-level=high` began failing on new advisories (cross-spawn critical, Windows-only; typescript-eslint low): `npm audit fix` (no `--force`, lockfile only) -> cross-spawn 7.1.2, typescript-eslint 8.76.0; 7 low advisories remain (below CI threshold). Dev tooling only; verify green.
 
+## Admin content management (branch `backend/m12-admin-insights`, ADR 0026)
+- Admin can add, edit, delete (hide) and restore products and pack sizes, upload photos and videos, and edit the homepage hero (`/admin/products/*`, `/admin/media`, `/admin/homepage`; `catalog:write`). Hero and product page now read that content; defaults equal the approved design.
+- Migration `20261221090000_admin_content` (additive) must run **before** this code is deployed. New dependency `@vercel/blob` 3.0.0 (uploads).
+- **Owner action:** connect a public Vercel Blob store to the project, then redeploy. Until then uploads answer 503 in preview/production. The real Blob upload path is untested until a store exists.
+- **Evidence (2026-12-21, Node 24.22.3, throwaway Postgres 16):** `verify` ok (unit 736/736, lint 0 errors), schema diff none, integration 687/687 in three slices, Playwright 40/40, `test:visual-ref` 22/22 identical to the approved design.
+- Known flaky before this change too (seen on `dda36b5`): `razorpay-verify` "two different captured payments racing" and `notifications` outbox counts.
+
 ## Next up
 | Task | Status | Notes |
 |---|---|---|

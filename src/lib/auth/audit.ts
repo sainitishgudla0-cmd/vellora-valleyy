@@ -35,6 +35,8 @@ export const CRITICAL_AUDIT_ACTIONS = [
   "tax_rate.create", "shipping_rule.create", "shipping_rule.update", "shipping_rule.delete",
   "price_list.create", "price_list.update", "price_list.delete", "price_list.items",
   "business_account.update", "enquiry.convert", "variant.price", "variant.wholesale",
+  // ADR 0026: catalogue changes that set or remove a retail price
+  "product.create", "variant.create", "variant.details", "variant.delete",
 ] as const;
 export type CriticalAuditAction = (typeof CRITICAL_AUDIT_ACTIONS)[number];
 

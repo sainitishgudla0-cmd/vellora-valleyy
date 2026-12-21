@@ -6,19 +6,21 @@ import { gsap, ScrollTrigger, SplitText, useGSAP, prefersReducedMotion } from "@
 import { Frame, HexBadge, Polaroid } from "@/components/ui/Ornaments";
 import { Roll } from "@/components/ui/Button";
 import { IconArrowDown, IconArrowRight } from "@/components/ui/Icons";
+import type { HeroContent } from "@/data/hero";
 import { getLenis } from "@/components/motion/SmoothScroll";
 
-const PACKS = [
-  { slug: "arabian-seeded-dates", alt: "Arabian Seeded Dates 1kg pouch", l: 6, b: 20, w: 16.5, r: -11, d: 0.5, z: 1 },
-  { slug: "california-almonds", alt: "California Almonds pouch", l: 20, b: 11, w: 18.5, r: -5, d: 0.85, z: 2 },
-  { slug: "premium-cashews", alt: "Premium Cashews pouch", l: 39.5, b: 5, w: 21, r: 0, d: 1.2, z: 4 },
-  { slug: "salted-roasted-pistachios", alt: "Salted and Roasted Pistachios pouch", l: 59.5, b: 11, w: 18.5, r: 6, d: 0.85, z: 3 },
-  { slug: "premium-black-raisins", alt: "Premium Black Raisins pouch", l: 76.5, b: 20, w: 16.5, r: 11, d: 0.5, z: 1 },
-  { slug: "kimia-dates", alt: "Kimia Dates tub", l: 8, b: -14, w: 27, r: -4, d: 1.5, z: 5 },
-  { slug: "safawi-dates", alt: "Safawi Dates gift box", l: 64, b: -16, w: 27, r: 5, d: 1.5, z: 5 },
+/** Position, tilt and parallax depth of the seven packshots; which pack goes where is content (`HeroContent.packs`). */
+const PACK_SLOTS = [
+  { l: 6, b: 20, w: 16.5, r: -11, d: 0.5, z: 1 },
+  { l: 20, b: 11, w: 18.5, r: -5, d: 0.85, z: 2 },
+  { l: 39.5, b: 5, w: 21, r: 0, d: 1.2, z: 4 },
+  { l: 59.5, b: 11, w: 18.5, r: 6, d: 0.85, z: 3 },
+  { l: 76.5, b: 20, w: 16.5, r: 11, d: 0.5, z: 1 },
+  { l: 8, b: -14, w: 27, r: -4, d: 1.5, z: 5 },
+  { l: 64, b: -16, w: 27, r: 5, d: 1.5, z: 5 },
 ];
 
-export function Hero() {
+export function Hero({ content, productCount, variantCount }: { content: HeroContent; productCount: number; variantCount: number }) {
   const root = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -96,7 +98,10 @@ export function Hero() {
         {/* ── image panel */}
         <div data-hero-panel className="relative h-[64svh] min-h-[430px] overflow-hidden rounded-[18px] bg-forest sm:h-[70svh] lg:h-[min(calc(100svh-140px),820px)] lg:min-h-[640px]">
           <div data-hero-bg className="absolute inset-x-0 -bottom-[6%] -top-[14%] origin-bottom">
-            <Image src="/images/brand/valley-wide.webp" alt="" fill priority sizes="100vw" className="object-cover object-[50%_20%]" />
+            <Image src={content.background} alt="" fill priority sizes="100vw" className="object-cover object-[50%_20%]" />
+            {content.video && (
+              <video key={content.video} src={content.video} autoPlay muted loop playsInline aria-hidden tabIndex={-1} className="absolute inset-0 h-full w-full object-cover motion-reduce:hidden" />
+            )}
           </div>
           {/* sky glow */}
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_45%_at_50%_0%,rgba(255,226,120,.85),rgba(255,214,90,.35)_45%,transparent_75%)]" />
@@ -104,17 +109,17 @@ export function Hero() {
 
           {/* stat chips */}
           <div className="absolute left-4 top-4 flex flex-wrap gap-2 sm:left-6 sm:top-6">
-            <span data-hero-in data-hero-anim className="eyebrow rounded-full bg-cream-light/90 px-3 py-1.5 text-[10px] backdrop-blur">30 products · 40 pack sizes</span>
+            <span data-hero-in data-hero-anim className="eyebrow rounded-full bg-cream-light/90 px-3 py-1.5 text-[10px] backdrop-blur">{`${productCount} products · ${variantCount} pack sizes`}</span>
             <span data-hero-in data-hero-anim className="eyebrow hidden rounded-full bg-forest/85 px-3 py-1.5 text-[10px] text-cream backdrop-blur sm:inline-block">
-              Anantapur, Andhra Pradesh
+              {content.place}
             </span>
           </div>
 
           {/* packshot cluster */}
           <div className="absolute bottom-[34%] left-1/2 aspect-[980/520] w-[118%] -translate-x-1/2 sm:bottom-[30%] sm:w-[92%] lg:bottom-[31%] lg:w-[min(900px,62%)]">
-            {PACKS.map((p, i) => (
+            {PACK_SLOTS.map((p, i) => (
               <div
-                key={p.slug}
+                key={i}
                 data-pack
                 data-hero-anim
                 data-depth={p.d}
@@ -123,8 +128,8 @@ export function Hero() {
               >
                 <div data-pack-inner data-depth={p.d}>
                   <Image
-                    src={`/images/products/${p.slug}/cutout.webp`}
-                    alt={p.alt}
+                    src={content.packs[i].src}
+                    alt={content.packs[i].alt}
                     width={600}
                     height={800}
                     priority={i < 5}
@@ -141,13 +146,13 @@ export function Hero() {
         {/* ── polaroids (desktop) */}
         <div data-hero-pol-wrap className="pointer-events-none absolute -left-2 top-[7%] z-10 hidden w-[210px] lg:block xl:-left-4 xl:w-[230px]">
           <div data-hero-pol data-hero-anim className="pointer-events-auto">
-            <Polaroid src="/images/products/premium-cashews/lifestyle.webp" alt="Velora Valley Premium Cashews" tilt={-6} sizes="250px" ratio="1/1" />
+            <Polaroid src={content.polaroids[0].src} alt={content.polaroids[0].alt} tilt={-6} sizes="250px" ratio="1/1" />
           </div>
           <div data-hero-pol data-hero-anim className="pointer-events-auto relative -mt-12 ml-[34%] w-[180px]">
-            <Polaroid src="/images/products/premium-black-raisins/lifestyle.webp" alt="Velora Valley Premium Black Raisins" tilt={5} sizes="200px" ratio="1/1" />
+            <Polaroid src={content.polaroids[1].src} alt={content.polaroids[1].alt} tilt={5} sizes="200px" ratio="1/1" />
           </div>
           <p data-hero-in data-hero-anim className="script absolute -bottom-16 left-2 w-[220px] -rotate-[8deg] text-[34px] leading-[0.85] text-cream drop-shadow-[0_2px_8px_rgba(0,0,0,.45)]">
-            Handpicked from the valley
+            {content.script}
           </p>
         </div>
 
@@ -156,7 +161,7 @@ export function Hero() {
           <div className="h-full w-full animate-spin-slower rounded-full bg-forest p-[10px] shadow-lift">
             <div className="h-full w-full rounded-full border-[3px] border-dashed border-gold-light p-[6px]">
               <div className="relative h-full w-full overflow-hidden rounded-full">
-                <Image src="/images/products/safawi-dates/lifestyle.webp" alt="" fill sizes="220px" className="scale-125 object-cover object-[60%_70%]" />
+                <Image src={content.plate} alt="" fill sizes="220px" className="scale-125 object-cover object-[60%_70%]" />
               </div>
             </div>
           </div>
@@ -167,15 +172,15 @@ export function Hero() {
           <div data-hero-badge data-hero-anim>
           <HexBadge h={52} tone="light" innerClassName="px-12 py-6 text-center sm:px-16 lg:px-20 lg:py-8">
             <p data-hero-in data-hero-anim className="eyebrow flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10px] text-forest/75">
-              <span>Velora Valley</span>
+              <span>{content.eyebrow}</span>
               <span className="h-1 w-1 rotate-45 bg-gold" />
-              <span>by Anantha Food Products</span>
+              <span>{content.brandLine}</span>
             </p>
             <h1 id="hero-title" data-hero-headline className="mt-2 text-[clamp(2.5rem,6.4vw,5.6rem)] leading-[0.86] text-forest">
-              Nature&apos;s finest. Delivered to your table.
+              {content.headline}
             </h1>
             <p data-hero-in data-hero-anim className="mt-3 text-[12px] text-forest/75">
-              Dry fruits · Nuts · Dates · Seeds
+              {content.subline}
             </p>
           </HexBadge>
           </div>
@@ -185,14 +190,14 @@ export function Hero() {
         <div data-hero-card data-hero-anim className="relative z-20 mx-auto mt-5 w-[min(100%,560px)] lg:absolute lg:-bottom-[78px] lg:right-[1.5%] lg:mt-0 lg:w-[310px] xl:right-[2.5%] xl:w-[330px]">
           <Frame tone="sage" n={18} innerClassName="p-5 sm:p-6">
             <p className="text-[13.5px] leading-relaxed">
-              Discover the goodness of premium dry fruits, handpicked nuts, wholesome seeds and naturally delicious treats.
+              {content.intro}
             </p>
-            <Link href="/shop" className="btn mt-4 w-full">
-              <Roll>Explore our products</Roll>
+            <Link href={content.primaryHref} className="btn mt-4 w-full">
+              <Roll>{content.primaryLabel}</Roll>
               <IconArrowRight width={18} />
             </Link>
-            <Link href="/shop?category=dates" className="group mt-3 flex items-center justify-center gap-1.5 text-[12.5px]">
-              <span className="link-underline">or shop our dates collection</span>
+            <Link href={content.secondaryHref} className="group mt-3 flex items-center justify-center gap-1.5 text-[12.5px]">
+              <span className="link-underline">{content.secondaryLabel}</span>
             </Link>
           </Frame>
         </div>
