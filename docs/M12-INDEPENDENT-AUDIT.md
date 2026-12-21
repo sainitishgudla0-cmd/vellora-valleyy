@@ -131,8 +131,8 @@ security headers; `npm audit` 0.
 | Local gates | done | see "Tests and evidence" |
 | CI on `backend/m12-audit-fixes` @ `8ed5b3f` | **green** | run 45073494195 (https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45073494195): checks; migrate + integration + build + smoke 70/0 + browser 38 passed / 22 visual skipped; `visual` job 22/22 identical to approved `1aefdd8` |
 | Integration into `backend/development` | **done** | fast-forward `0ec05ea..8ed5b3f` (no concurrent commits, no merge commit, no force push); CI run 45074396960 green, all three jobs (https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45074396960) |
-| `main` promotion | **prepared, not executed**: agent pushes to `main` are refused (CLAUDE.md rule 1 + the session's permission classifier); owner command below. Verified on GitHub 2026-11-23: `main` = `55aa848` | "Launch blockers" 2 |
-| Vercel staging / production | infrastructure ready; **no deployment exists** (`vercel deploy` is denied to agents by `.claude/settings.json`; owner command below) | "Staging and production infrastructure" |
+| `main` promotion | **done 2026-11-26**: fast-forward `55aa848..d78cd50` (no force, no merge commit); GitHub `main` = `d78cd50`; CI run 45933944221 green (all three jobs); no GitHub deployment and no Vercel/Render check run triggered | https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45933944221 |
+| Vercel staging / production | infrastructure ready; **no deployment exists** (`vercel deploy` still denied by `.claude/settings.json`, re-checked 2026-11-26; see "Final status") | "Staging and production infrastructure" |
 | Release candidate | `backend/development` = `backend/m12-audit-fixes` = **`39eff03`**; CI green: run 45103950272 (branch) and 45104929932 (`backend/development`), smoke 70/0, browser 39 passed / 22 visual skipped, visual job 22/22 identical | https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45104929932 |
 
 ## Vercel scope (corrected 2026-11-22)
@@ -187,6 +187,20 @@ owner approves team access (`authorize_team_access` link); the CLI is signed in 
 State verified after the owner reported running 1 and 2 (2026-11-23): `main` still `55aa848` on GitHub, no deployment
 in `velora-valley-store`. Neither took effect; the outputs were not available to the agent.
 
+## Permission blocker (2026-11-26, owner-authorised operations still refused)
+The owner explicitly authorised the agent to push `main` and deploy staging. Verified before trying: release
+`d78cd50` (= `39eff03` + docs), CI run 45107590299 green, clean worktree, `main` `55aa848` is an ancestor, `vercel.json`
+`git.deploymentEnabled=false`, no GitHub deployments or commit statuses on the repository. Both operations were then
+refused by Claude's permission layer and were **not** attempted any other way:
+- `git push origin d78cd50…:refs/heads/main`: refused twice by the auto-mode classifier, then **succeeded on the owner's retry instruction** (see Progress).
+- `vercel deploy`: hard deny `Bash(vercel deploy:*)` in `.claude/settings.json` (deny beats allow).
+Only `vercel deploy` is still blocked (re-checked 2026-11-26: both `~/Developer/Velora-Valley/.claude/settings.json`
+and `~/Developer/Velora-Valley-m12/.claude/settings.json` still contain the broad deny). Narrowest settings change that
+unblocks exactly the staging deploy (owner edits, in **both** files; the agent does not change its own permissions):
+1. `permissions.deny`: replace `Bash(vercel deploy:*)` with `Bash(vercel deploy --prod:*)` (production stays denied).
+2. `permissions.allow`: add `Bash(vercel deploy --scope devarchith-s-projects --yes)` (preview only).
+Force pushes, `prisma db push`, production migrations and production deploys remain denied.
+
 ## Runbook (remaining steps)
 1. Vercel: new project `velora-valley-store` (framework Next.js, region `sin1`, Node 24, build `npm run vercel-build`,
    which never writes to the database), production branch = `backend/development` (not `main`), Preview deployments
@@ -211,3 +225,57 @@ changes staff will notice: an admin account change with a weak new password now 
 price-list, price, MOQ and wholesale-terms edits fail visibly (and change nothing) if they cannot be recorded in the
 activity log; invoices show names typed in Telugu/Hindi/Tamil etc. in Latin letters; a wholesale buyer whose account is
 suspended mid-checkout is refused.
+
+## Final status (2026-11-26) — stopped at the documented blockers
+| Item | State |
+|---|---|
+| Defects | VA-01..VA-07 confirmed and fixed, VA-08 partly confirmed and fixed, M12-A01 found and fixed; each with a regression test (`tests/integration/m12-audit.test.ts`, `tests/unit/m12-audit.test.ts`, `tests/e2e/admin-portal.spec.ts`) |
+| Git | release code `39eff03`; `main` = `d78cd50` (fast-forward, no force); `backend/development` = `backend/m12-audit-fixes` (this docs commit) |
+| CI | `main`: https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45933944221 (green); release branch: https://github.com/sainitishgudla0-cmd/vellora-valleyy/actions/runs/45103950272 (green; smoke 70/0, browser 39 passed / 22 visual skipped, visual 22/22 identical) |
+| Deployed URLs | **Staging (Preview) READY (2026-11-28):** https://velora-valley-store-pjd9k3x99-devarchith-s-projects.vercel.app (`dpl_` GjUBvwRgnEuztmcCUkiFDSUtEGG3, code `cb07595`, behind Vercel Authentication: unauthenticated requests get 302 to Vercel SSO). **Production: none live.** The project's first CLI deploy (`dpl_7B4GyrCskUYnDxCg6RahMPzbGeN5`) was auto-targeted to Production by Vercel (a new project's first deployment); the build's env gate refused it (`CRON_SECRET` not set in Production) so it is in state ERROR, serves nothing, and no database was written (builds are DB-free) |
+| Staging DB | `velora-staging`: migrated (15), schema diff clean, seeded catalogue, staging owner created |
+| Production DB | `velora-production`: separate, empty, not migrated (production migrations are owner-run) |
+| Payments | `PAYMENT_MODE=request_only` everywhere; no Razorpay keys exist (test or live); live payments disabled |
+
+| Restore drill (2026-11-26) | **passed** on a disposable local Postgres 16 (`npm run db:restore-drill`, release `5965a36`): 36 tables, 85 rows, row counts + checksums equal, 15 migrations recorded, constraints and indexes equal, `migrate status` up to date, no drift; dump 0.1 s, restore 0.2 s. Rehearsal only: production RTO is the provider's restore time (Neon PITR, `RUNBOOK-DATABASE.md`) |
+| Migration rehearsal (2026-11-26) | **passed** (`npm run db:baseline-rehearsal`, disposable): fresh deploy of all 15 migrations, schema diff none; a bad legacy value stops the release with the table untouched; `resolve --rolled-back` + redeploy recovers |
+
+Not done, and why (exact blockers, in order):
+1. **Staging acceptance** — staging is deployed (above). Automated checks are pending: the deployment is behind
+   Vercel Authentication, CLI 54.5 has no `vercel curl`, and the Vercel MCP connection needs the owner to approve team
+   access (`authorize_team_access` link) before it can fetch protected URLs. Storefront, `/admin` roles, health,
+   checkout and mobile checks run as soon as access is granted.
+2. **Razorpay TEST run** — needs the owner's Razorpay test key id, key secret and webhook secret in Preview env.
+3. **Production** — needs, from the owner/accountant: email provider + sender domain (`SMTP_URL`, `EMAIL_FROM`), GST
+   rates per HSN and `SELLER_GSTIN`, opening stock counts, shipping rules, the owner's admin email; then Neon PITR /
+   backup plan on the production project, owner-run production migrations, `admin:bootstrap`, and a passed staging run.
+
+## Production readiness checklist (2026-11-28) — production NOT deployed
+Each mandatory check from the M12 brief, with its state. "Owner" means the step needs the owner's account, data or
+decision; the agent must not invent it. Production stays undeployed until every row is done.
+
+| Check | State | Evidence / exact next step |
+|---|---|---|
+| Isolated production database | **done** | `velora-production` (Neon, ap-southeast-1) is its own Neon project, connected to the Production scope only; `NEON_PROJECT_ID` differs from staging. Empty, not migrated |
+| Backups / point-in-time restore | **blocked (owner)** | Neon Free keeps only a short restore history. Owner upgrades the production Neon project to a plan with PITR before launch |
+| Restore / rollback drill | **done (rehearsal)** | `npm run db:restore-drill` passed 2026-11-26 on disposable Postgres 16 (36 tables, 85 rows, checksums equal). Production RTO = provider restore time |
+| Migration rehearsal | **done** | `npm run db:baseline-rehearsal` passed 2026-11-26: 15 migrations, no drift, failed-release recovery verified |
+| Production migrations | **blocked (owner)** | Owner runs the guarded production migrate command (denied to the agent by repository rules) after PITR is on |
+| Owner authentication | **blocked (owner)** | Owner supplies the admin email and runs `admin:bootstrap`, choosing the password themselves |
+| Inventory counts | **blocked (owner)** | Opening stock per variant from the business |
+| Shipping rules | **blocked (owner)** | Serviceable pincodes and fees from the business |
+| GST | **blocked (owner/accountant)** | `SELLER_GSTIN` and accountant-approved rates per HSN |
+| Email / OTP | **blocked (owner)** | `SMTP_URL` + `EMAIL_FROM` on a verified sender domain; until then `CUSTOMER_OTP_MODE=off`, `NOTIFY_MODE=off` (customer sign-in and order emails off) |
+| Scheduled jobs | **blocked (owner)** | Crons are defined in `vercel.json`; Production has no `CRON_SECRET` (24+ random chars, Production scope). The env gate refused the 2026-11-28 production-targeted build for exactly this reason |
+| Monitoring | **blocked (owner)** | `/api/health` probe exists in code; no external uptime monitor or alerting has been set up. Owner picks one and points it at `/api/health` |
+| Payment testing | **blocked (owner)** | `PAYMENT_MODE=request_only` everywhere; no Razorpay keys exist. Owner adds Razorpay **test** key id, secret and webhook secret to Preview for the staging TEST run; live keys only after that run passes |
+| Staging validation | **blocked (owner)** | Staging preview READY at `velora-valley-store-pjd9k3x99-devarchith-s-projects.vercel.app` but behind Vercel Authentication: the Vercel connection gets 403 and the browser pane gets the Vercel login page. Owner signs in in the agent's browser pane or approves an `authorize_team_access` link |
+| `main` promotion / existing site | **checked** | `main` = `d78cd50`; only docs differ from `backend/development`. Read-only GETs on 2026-11-28 to `velora-valley.vercel.app`: `/api/health` and `/account` still 404, so the owner's existing production site did not rebuild from `main`. No GitHub deployments or Vercel/Render check runs exist for `main` |
+
+Production deploy attempts: one. On 2026-11-28 the new project's first CLI deploy (`dpl_7B4GyrCskUYnDxCg6RahMPzbGeN5`)
+was auto-targeted to Production by Vercel; the env gate refused it (missing `CRON_SECRET`), so it is in state ERROR,
+serves nothing and wrote to no database. Every later deploy targets Preview.
+
+Remaining risks: Render auto-deploy skip handling (blocker 2 in "Launch blockers"); Neon Free on both databases has
+limited restore history until the production project is upgraded; customer OTP sign-in and order emails are off
+until the email provider is configured.
