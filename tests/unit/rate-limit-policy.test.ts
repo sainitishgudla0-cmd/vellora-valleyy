@@ -35,7 +35,7 @@ describe("rate-limit fail-mode policy", () => {
   });
 
   it("only public low-value buckets fail open", () => {
-    expect(Object.entries(RATE_LIMIT_POLICY).filter(([, m]) => m === "open").map(([b]) => b).sort()).toEqual(["enquiries", "newsletter", "order-invoice", "shipping-quote"]);
+    expect(Object.entries(RATE_LIMIT_POLICY).filter(([, m]) => m === "open").map(([b]) => b).sort()).toEqual(["cart-validate", "catalog", "enquiries", "newsletter", "order-invoice", "shipping-quote"]);
   });
 
   it("an unlisted bucket fails closed", () => {

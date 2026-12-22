@@ -6,7 +6,7 @@
  * 2. typecheck, unit tests, env check
  * 3. prisma migrate deploy -> schema drift check -> catalogue seed
  * 4. integration tests (real Postgres)
- * 5. next build -> next start on VERIFY_PORT (default 3100) -> API smoke test -> stop server
+ * 5. next build -> next start on VERIFY_PORT (default 3100) -> API smoke test -> latency and stock-contention check -> stop server
  * Set VERIFY_UI=1 to also run the Playwright browser tests (tests/e2e; needs Chrome, CHROME_PATH). The server is then started with the mock
  * sign-in sender and a fake seller GSTIN so the account, wholesale and invoice journeys can run; visual baselines are compared where they exist.
  */
@@ -82,6 +82,7 @@ async function main() {
     const ownerPassword = `ui-test-${Math.random().toString(36).slice(2)}-passphrase`;
     step("test owner account", "npm", ["run", "-s", "admin:bootstrap", "--", "--email", ownerEmail, "--name", "UI Test Owner", "--additional-owner"], { ADMIN_BOOTSTRAP_PASSWORD: ownerPassword });
     step("API smoke test", "npm", ["run", "-s", "test:api"], { BASE_URL: BASE, SMOKE_ADMIN_EMAIL: ownerEmail, SMOKE_ADMIN_PASSWORD: ownerPassword });
+    step("performance and stock contention", "npm", ["run", "-s", "test:perf"], { BASE_URL: BASE, SMOKE_ADMIN_EMAIL: ownerEmail, SMOKE_ADMIN_PASSWORD: ownerPassword });
     if (process.env.VERIFY_UI === "1") {
       step("browser tests (Playwright)", "npx", ["playwright", "test"], { E2E_BASE_URL: BASE, UI_TEST_ADMIN_EMAIL: ownerEmail, UI_TEST_ADMIN_PASSWORD: ownerPassword });
     }

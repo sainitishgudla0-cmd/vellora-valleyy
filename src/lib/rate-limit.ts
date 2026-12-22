@@ -30,6 +30,8 @@ export const RATE_LIMIT_POLICY: Readonly<Record<string, FailMode>> = {
   "business-quote-accept": "closed",
   "business-apply": "closed",
   // public, low-value: a database hiccup must not take these down
+  catalog: "open",
+  "cart-validate": "open",
   "shipping-quote": "open",
   "order-invoice": "open",
   newsletter: "open",
