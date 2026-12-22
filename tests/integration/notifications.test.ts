@@ -22,6 +22,12 @@ vi.mock("@/lib/rate-limit", () => rate);
 import { POST as retailOrder } from "@/app/api/orders/route";
 import { GET as processRoute } from "@/app/api/internal/outbox/process/route";
 
+/**
+ * "Now" for a dispatch that must see messages queued a moment ago: Postgres rounds `nextAttemptAt` to the nearest millisecond
+ * while JS truncates, so a message queued in the same millisecond can look 1 ms early (it would go out on the next run).
+ */
+const soon = () => new Date(Date.now() + 1000);
+
 const ADMIN = { type: "admin" as const, id: "t" };
 const GATEWAY = { type: "gateway" as const, id: "g" };
 let variantId: string;
@@ -141,7 +147,7 @@ describe("delivery (mock provider: no network, no real recipients)", () => {
     await confirm(o.id);
     await db.shipment.create({ data: { orderId: o.id, courier: "Delhivery", awb: "DL999888", trackingUrl: "https://track.example.com/DL999888", events: { create: { status: "created" } } } });
     await transitionOrder({ orderId: o.id, from: "confirmed", to: "dispatched", actor: ADMIN, reason: "shipped" });
-    const s = await processOutbox();
+    const s = await processOutbox({ now: soon() });
     expect(s).toMatchObject({ claimed: 3, sent: 3, retried: 0, dead: 0 });
     expect(mockMailbox.map((m) => m.subject)).toEqual([`We received your order ${o.number}`, `Order ${o.number} is confirmed`, `Order ${o.number} is on its way`]);
     const placed = mockMailbox[0];
@@ -165,7 +171,7 @@ describe("delivery (mock provider: no network, no real recipients)", () => {
     try {
       const o = await placeCod(variantId);
       await confirm(o.id);
-      expect((await processOutbox()).sent).toBe(2);
+      expect((await processOutbox({ now: soon() })).sent).toBe(2);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
@@ -183,7 +189,7 @@ describe("delivery (mock provider: no network, no real recipients)", () => {
     const q = await db.quote.create({ data: { number: `QT-TPL-${Date.now()}`, businessAccountId: b.account.id, items: { create: [{ variantId, productName: "P", variantLabel: "250g", sku: "S", quantity: 5 }] } } });
     await priceQuote(q.id, { items: [{ variantId, unitPrice: 9000 }] }, "t");
     await issueInvoice(o.id);
-    await processOutbox({ limit: 100 });
+    await processOutbox({ limit: 100, now: soon() });
     const subjects = mockMailbox.map((m) => m.subject);
     for (const needle of [/We received your order/, /is confirmed/, /on its way/, /was delivered/, /was cancelled/, /Your quote QT-TPL-\d+ is ready/, /Your tax invoice VV\/26-27\/\d{6}|Your tax invoice VV\/\d\d-\d\d\/\d{6}/]) expect(subjects.some((s) => needle.test(s)), String(needle)).toBe(true);
     expect(mockMailbox.find((m) => /Your quote/.test(m.subject))!.to).toBe(b.account.contactEmail);
@@ -235,7 +241,7 @@ describe("retries and failure handling", () => {
   it("provider error text (which could contain the recipient) is reduced to a short code", async () => {
     const o = await one();
     failNextMockSends(1, `550 mailbox ${o.email} unavailable`);
-    await processOutbox();
+    await processOutbox({ now: soon() });
     expect((await queued())[0].lastError).toBe("send_failed");
   });
 
@@ -269,7 +275,7 @@ describe("retries and failure handling", () => {
       { template: "no_such_template", subjectType: "order", subjectId: o.id, dedupeKey: "d-template" },
       { template: "order_placed", subjectType: "order", subjectId: "does-not-exist", dedupeKey: "d-gone" },
     ] });
-    expect(await processOutbox()).toMatchObject({ claimed: 3, sent: 0, skipped: 3 });
+    expect(await processOutbox({ now: soon() })).toMatchObject({ claimed: 3, sent: 0, skipped: 3 });
     expect((await queued()).map((m) => [m.status, m.lastError]).sort()).toEqual([["dead", "no_recipient"], ["dead", "subject_missing"], ["dead", "unknown_template"]]);
     expect(mockMailbox).toHaveLength(0);
   });
