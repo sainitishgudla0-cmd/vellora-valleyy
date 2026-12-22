@@ -33,6 +33,7 @@ export function ProductCard({
   const secondary = product.images.front && !variant.image ? product.images.front : null;
   const bg = tone === "sage" ? "bg-sage" : tone === "butter" ? "bg-butter" : "bg-cream-light";
   const href = `/product/${product.slug}`;
+  const bogo = product.note?.includes("Buy One Get One");
 
   return (
     <article
@@ -62,7 +63,7 @@ export function ProductCard({
         </div>
 
         {/* image */}
-        <Link href={href} className="relative block aspect-square overflow-hidden rounded-[8px] bg-dough" aria-label={product.name}>
+        <Link href={href} className="relative block aspect-square overflow-hidden rounded-[8px] bg-dough" aria-label={bogo ? `${product.name}, Brochure offer` : product.name}>
           <Image
             src={primary}
             alt={`${product.name} ${variant.label}`}
@@ -83,7 +84,7 @@ export function ProductCard({
               className="scale-110 bg-white object-contain p-4 opacity-0 transition-[transform,opacity] duration-[1100ms] ease-out-expo group-hover/card:scale-100 group-hover/card:opacity-100"
             />
           )}
-          {product.note?.includes("Buy One Get One") && (
+          {bogo && (
             <span className="absolute left-2 top-2 rounded-full bg-gold px-2 py-1 text-[10px] font-medium uppercase tracking-wider">Brochure offer</span>
           )}
         </Link>
