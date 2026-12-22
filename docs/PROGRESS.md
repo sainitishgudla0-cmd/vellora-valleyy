@@ -33,6 +33,7 @@ _Read this first in a new session. Keep it under ~80 lines. Scope and AC per tas
 - Error pages, API request ids (`src/proxy.ts`), limits on the public catalogue and cart check, `test:perf` inside `verify:full`, CodeQL and Dependabot config. No migration, no new package.
 - **Evidence (2026-12-21, Node 24.22.3, throwaway Postgres 16):** `verify` ok (unit 742/742), integration in three shards: 4 timeouts while the laptop slept and 1 missing test mock; those files rerun green. Smoke 70/0, perf ok (5 of 40 placed, no errors), both error pages checked in Chrome (desktop, mobile, retry). Playwright and visual runs: CI.
 - **Owner (repository admin):** turn on Dependabot alerts; protect `main` (`RELEASE.md` A4). Monitoring vendor still open (`RELEASE.md` A5).
+- Follow-ups (`backend/m12-readiness-followups`): `request.completed` logs status and duration for every API call; four CodeQL alerts in scripts/tests fixed; accessibility pass fixed hidden Tab stops. **Open:** owner decision on darker small text (contrast), see ADR 0027.
 
 ## Next up
 | Task | Status | Notes |
