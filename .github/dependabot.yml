@@ -1,0 +1,20 @@
+# Weekly update proposals. Only the copy of this file on the default branch (main) is active.
+# Major versions are left out on purpose: Prisma, Tailwind, ESLint and similar need a planned upgrade.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: backend/development
+    schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Kolkata }
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: backend/development
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2

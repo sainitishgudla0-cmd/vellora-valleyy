@@ -1,5 +1,8 @@
 /** M3-T1/T6: admin variant PATCH + low-stock routes, and the derived inStock in the public catalogue and cart check. */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/rate-limit", () => ({ rateLimit: async () => true })); // needs a request scope; the limits are tested in catalog-limits.test.ts
+
 import { db } from "@/lib/db";
 import { createOrder } from "@/lib/orders";
 import { toView } from "@/lib/catalog";

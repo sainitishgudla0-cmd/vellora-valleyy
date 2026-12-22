@@ -82,4 +82,13 @@ describe("onRequestError hook", () => {
     expect(records[0]).toMatchObject({ event: "request.unhandled_error", errorName: "RangeError", digest: "abc123", path: "/order/VV-1", routePath: "/order/[number]" });
     expect(JSON.stringify(records[0])).not.toMatch(/SECRET|example\.com/);
   });
+
+  it("logs the request id of an API call, and ignores the header on pages (not proxied, so client-controlled)", async () => {
+    capture();
+    const ctx = { routerKind: "App Router", routePath: "/x", routeType: "route" } as never;
+    const headers = { "x-request-id": "id-1" };
+    await onRequestError(new Error("x"), { path: "/api/orders", method: "POST", headers }, ctx);
+    await onRequestError(new Error("x"), { path: "/shop", method: "GET", headers }, ctx);
+    expect(records.map((r) => r.requestId)).toEqual(["id-1", undefined]);
+  });
 });

@@ -29,6 +29,11 @@ _Read this first in a new session. Keep it under ~80 lines. Scope and AC per tas
 - **Evidence (2026-12-21, Node 24.22.3, throwaway Postgres 16):** `verify` ok (unit 736/736, lint 0 errors), schema diff none, integration 687/687 in three slices, Playwright 40/40, `test:visual-ref` 22/22 identical to the approved design.
 - Known flaky before this change too (seen on `dda36b5`): `razorpay-verify` "two different captured payments racing" and `notifications` outbox counts.
 
+## Readiness gaps (branch `backend/m12-readiness-gaps`, ADR 0027)
+- Error pages, API request ids (`src/proxy.ts`), limits on the public catalogue and cart check, `test:perf` inside `verify:full`, CodeQL and Dependabot config. No migration, no new package.
+- **Evidence (2026-12-21, Node 24.22.3, throwaway Postgres 16):** `verify` ok (unit 742/742), integration in three shards: 4 timeouts while the laptop slept and 1 missing test mock; those files rerun green. Smoke 70/0, perf ok (5 of 40 placed, no errors), both error pages checked in Chrome (desktop, mobile, retry). Playwright and visual runs: CI.
+- **Owner (repository admin):** turn on Dependabot alerts; protect `main` (`RELEASE.md` A4). Monitoring vendor still open (`RELEASE.md` A5).
+
 ## Next up
 | Task | Status | Notes |
 |---|---|---|

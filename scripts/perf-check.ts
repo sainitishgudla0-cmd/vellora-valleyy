@@ -57,7 +57,7 @@ async function main() {
   if (!email || !password) {
     console.log("[perf] contention check skipped (SMOKE_ADMIN_EMAIL / SMOKE_ADMIN_PASSWORD not set)");
   } else {
-    const login = await fetch(`${BASE}/api/admin/login`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ email, password }) });
+    const login = await fetch(`${BASE}/api/admin/login`, { method: "POST", headers: { "content-type": "application/json", origin: BASE, "x-forwarded-for": "192.0.2.77" }, body: JSON.stringify({ email, password }) });
     if (!login.ok) throw new Error(`owner login failed (${login.status})`);
     const cookie = login.headers.get("set-cookie")!.split(";")[0];
     const variantId = products.products.at(-1)!.variants.at(-1)!.id;
