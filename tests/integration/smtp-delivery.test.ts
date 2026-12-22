@@ -21,6 +21,12 @@ vi.mock("@/lib/rate-limit", () => rate);
 
 import { POST as otpRoute } from "@/app/api/account/otp/request/route";
 
+/**
+ * "Now" for a dispatch that must see messages queued a moment ago: Postgres rounds `nextAttemptAt` to the nearest millisecond
+ * while JS truncates, so a message queued in the same millisecond can look 1 ms early (it would go out on the next run).
+ */
+const soon = () => new Date(Date.now() + 1000);
+
 const PASSWORD = "smtp-secret-pass-77";
 let smtp: FakeSmtp;
 let variantId: string;
@@ -60,7 +66,7 @@ describe("order notifications over SMTP", () => {
     const queued = await db.outboxMessage.findMany({ where: { subjectId: order.id } });
     expect(queued.map((m) => m.template)).toEqual(["order_placed"]);
 
-    expect(await processOutbox()).toMatchObject({ sent: 1, retried: 0, dead: 0 });
+    expect(await processOutbox({ now: soon() })).toMatchObject({ sent: 1, retried: 0, dead: 0 });
     expect(smtp.messages).toHaveLength(1);
     const m = smtp.messages[0];
     expect(m.to).toEqual(["smoke.smtp-buyer@example.com"]);
@@ -77,7 +83,7 @@ describe("order notifications over SMTP", () => {
   it("a temporary outage is retried later with the same Message-ID; nothing is lost", async () => {
     const order = await placeCod(variantId, { email: "smoke.smtp-retry@example.com" });
     smtp.dropConnections = 3; // nodemailer may retry the greeting on the same send
-    const first = await processOutbox();
+    const first = await processOutbox({ now: soon() });
     expect(first).toMatchObject({ sent: 0, retried: 1 });
     const msg = await db.outboxMessage.findFirstOrThrow({ where: { subjectId: order.id } });
     expect(msg).toMatchObject({ status: "failed", attempts: 1 });
@@ -90,7 +96,7 @@ describe("order notifications over SMTP", () => {
   it("a refused recipient is recorded as a short code (no address, no server text) and retried per policy", async () => {
     const order = await placeCod(variantId, { email: "smoke.smtp-refused@example.com" });
     smtp.rejectRecipients = 1;
-    expect(await processOutbox()).toMatchObject({ sent: 0, retried: 1 });
+    expect(await processOutbox({ now: soon() })).toMatchObject({ sent: 0, retried: 1 });
     const msg = await db.outboxMessage.findFirstOrThrow({ where: { subjectId: order.id } });
     expect(msg.lastError).toBe("smtp_rejected");
   });
@@ -98,7 +104,7 @@ describe("order notifications over SMTP", () => {
   it("logs and stored errors never contain the SMTP password or URL", async () => {
     await placeCod(variantId, { email: "smoke.smtp-logs@example.com" });
     smtp.rejectRecipients = 1;
-    await processOutbox();
+    await processOutbox({ now: soon() });
     const all = JSON.stringify(logs) + JSON.stringify(await db.outboxMessage.findMany({ select: { lastError: true } }));
     expect(all).not.toContain(PASSWORD);
     expect(all).not.toContain("smtp://");
