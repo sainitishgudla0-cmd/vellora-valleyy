@@ -4,11 +4,12 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
 import { changeOwnPassword } from "@/lib/auth/users";
 import { rateLimit } from "@/lib/rate-limit";
+import { withRequestLog } from "@/lib/request-log";
 
 const schema = z.strictObject({ currentPassword: z.string().min(1).max(200), newPassword: z.string().min(1).max(200) });
 
 /** Change your own password. Ends all your other sessions. */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireAdmin(req, "admin:read");
   if ("response" in auth) return auth.response;
   const { admin } = auth;
@@ -22,4 +23,4 @@ export async function POST(req: Request) {
     return r.code === "wrong_password" ? fail(r.message, 422, { currentPassword: r.message }) : fail(r.message, 422, { newPassword: r.message });
   }
   return json({ ok: true, sessionsRevoked: r.sessionsRevoked });
-}
+});

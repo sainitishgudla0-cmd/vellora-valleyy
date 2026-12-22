@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
 import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { createUser, listUsers } from "@/lib/auth/users";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
@@ -14,14 +15,14 @@ const schema = z.strictObject({
   password: z.string().min(1).max(200),
 });
 
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const auth = await requireAdmin(req, "users:manage");
   if ("response" in auth) return auth.response;
   return json({ users: await listUsers() });
-}
+});
 
 /** Owner creates an account with an initial password (shared out of band; the person can change it). */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireAdmin(req, "users:manage");
   if ("response" in auth) return auth.response;
   const parsed = await parseBody(req, schema);
@@ -32,4 +33,4 @@ export async function POST(req: Request) {
     return r.code === "email_in_use" ? Response.json({ error: r.message, code: r.code }, { status: 409 }) : fail(r.message, 422, { password: r.message });
   }
   return json({ user: r.user }, 201);
-}
+});

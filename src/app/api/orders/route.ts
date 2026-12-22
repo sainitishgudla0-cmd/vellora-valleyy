@@ -9,12 +9,13 @@ import { startOnlinePayment } from "@/lib/payments/checkout";
 import { customerFromRequest } from "@/lib/auth/customer";
 import { rateLimit } from "@/lib/rate-limit";
 import { site } from "@/config/site";
+import { withRequestLog } from "@/lib/request-log";
 
 /**
  * Contract: docs/API-CONTRACTS.md#post-apiorders. Provider and mode are decided by server configuration only.
  * An optional `Idempotency-Key` header makes retries safe: the same key and body replay the first response.
  */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   if (!(await rateLimit("orders", 10, 10 * 60_000))) return fail("Too many attempts. Please wait a few minutes and try again.", 429);
   const keyRead = readIdempotencyKey(req);
   if (keyRead.kind === "invalid") return fail("Idempotency-Key must be 16-128 characters: letters, digits, '-' or '_'.", 400);
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
     log.error("orders.create_failed", { errorName: errorName(e) }); // class name only: the message may carry customer data
     return fail("Something went wrong while placing your order. Please try again.", 500);
   }
-}
+});
 
 /** Sends the response and, for keyed requests, stores it so a retry gets exactly the same answer. */
 async function respond(keyHash: string | undefined, body: unknown, status: number) {

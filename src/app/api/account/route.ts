@@ -4,6 +4,7 @@ import { CUSTOMER_COOKIE, requireCustomer } from "@/lib/auth/customer";
 import { writeAudit } from "@/lib/auth/audit";
 import { eraseCustomer } from "@/lib/account/erasure";
 import { deleteAccountSchema } from "@/lib/account/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 /** A sign-in newer than this is required to delete the account (a stolen old session cannot erase it). */
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
@@ -12,7 +13,7 @@ export const RECENT_SIGN_IN_MS = 10 * 60_000;
  * Delete the account (DPDP Act 2023). Needs `{ "confirm": "DELETE" }` and a sign-in from the last 10 minutes. Refused (409)
  * while any order is still in progress. Orders are anonymised, not deleted (see src/lib/account/erasure.ts).
  */
-export async function DELETE(req: Request) {
+export const DELETE = withRequestLog(async function DELETE(req: Request) {
   const auth = await requireCustomer(req, { recentMs: RECENT_SIGN_IN_MS });
   if ("response" in auth) return auth.response;
   const parsed = await parseBody(req, deleteAccountSchema);
@@ -25,4 +26,4 @@ export async function DELETE(req: Request) {
   const res = NextResponse.json({ ok: true, ordersAnonymised: r.ordersAnonymised });
   res.cookies.delete(CUSTOMER_COOKIE);
   return res;
-}
+});

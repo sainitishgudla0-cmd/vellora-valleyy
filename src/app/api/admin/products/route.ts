@@ -4,9 +4,10 @@ import { writeAudit } from "@/lib/auth/audit";
 import { createProduct } from "@/lib/content/products";
 import { refreshStorefront } from "@/lib/content/refresh";
 import { productCreateSchema } from "@/lib/content/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 /** Adds a product with its first pack sizes (ADR 0026). It is on sale as soon as this returns. */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireAdmin(req, "catalog:write");
   if ("response" in auth) return auth.response;
   const parsed = await parseBody(req, productCreateSchema);
@@ -18,4 +19,4 @@ export async function POST(req: Request) {
   }
   refreshStorefront();
   return json({ ok: true, ...r.value }, 201);
-}
+});

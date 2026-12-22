@@ -2,8 +2,9 @@ import { db } from "@/lib/db";
 import { fail, json, parseBody } from "@/lib/api";
 import { enquirySchema } from "@/lib/validation";
 import { rateLimit } from "@/lib/rate-limit";
+import { withRequestLog } from "@/lib/request-log";
 
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   if (!(await rateLimit("enquiries", 6, 10 * 60_000))) return fail("Too many messages. Please wait a few minutes and try again.", 429);
   const parsed = await parseBody(req, enquirySchema);
   if ("response" in parsed) return parsed.response;
@@ -22,4 +23,4 @@ export async function POST(req: Request) {
     },
   });
   return json({ ok: true, id: e.id }, 201);
-}
+});

@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
 import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { updateUser } from "@/lib/auth/users";
+import { withRequestLog } from "@/lib/request-log";
 
 const schema = z.strictObject({
   role: z.enum(ADMIN_ROLES).optional(),
@@ -16,7 +17,7 @@ const schema = z.strictObject({
 });
 
 /** Owner changes an account: role, active flag, name, unlock, password reset. The last active owner is protected. */
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "users:manage");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -40,4 +41,4 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   const sessionsRevoked = r.sessionsRevoked;
   return json({ ok: true, sessionsRevoked });
-}
+});

@@ -3,6 +3,7 @@ import { safeEqual } from "@/lib/payment-verification";
 import { safePaymentConfig } from "@/lib/payments";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { expireQuotes } from "@/lib/wholesale/quotes";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ const MIN_SECRET_LENGTH = 24;
  * past the payment window so their reserved stock is released. The route does not exist (404) unless CRON_SECRET
  * is configured with 24+ characters; a wrong or missing bearer is 401. Returns counts only. Contract: docs/API-CONTRACTS.md.
  */
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim() ?? "";
   if (secret.length < MIN_SECRET_LENGTH) return fail("Not found", 404);
   const given = req.headers.get("authorization") ?? "";
@@ -23,4 +24,4 @@ export async function GET(req: Request) {
   const minutes = Number(process.env.PAYMENT_WINDOW_MINUTES);
   const orders = await expireUnpaidOrders(config, { windowMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : undefined });
   return json({ ok: true, ...orders, quotesExpired: await expireQuotes() });
-}
+});

@@ -8,12 +8,13 @@ import { placeWholesaleOrder } from "@/lib/wholesale/orders";
 import { requireBusiness } from "@/lib/wholesale/auth";
 import { businessOrderSchema } from "@/lib/wholesale/schemas";
 import { rateLimit } from "@/lib/rate-limit";
+import { withRequestLog } from "@/lib/request-log";
 
 /**
  * A direct wholesale order at the buyer's price-list prices (MOQ and case packs enforced, credit limit for credit terms).
  * Payment is offline (staff confirm it). Supports `Idempotency-Key` like the retail route.
  */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireBusiness(req);
   if ("response" in auth) return auth.response;
   if (!(await rateLimit("business-orders", 20, 10 * 60_000))) return fail("Too many attempts. Please wait a few minutes and try again.", 429);
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
     log.error("business.order_create_failed", { errorName: errorName(e) });
     return fail("Something went wrong while placing your order. Please try again.", 500);
   }
-}
+});
 
 function fromStored(s: StoredKey) {
   if (s.kind === "replay") return NextResponse.json(s.body, { status: s.status, headers: { "Idempotent-Replayed": "true" } });

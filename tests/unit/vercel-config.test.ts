@@ -44,7 +44,7 @@ describe("scheduled jobs (F13)", () => {
     for (const c of crons) {
       const file = path.join(root, "src/app", c.path, "route.ts");
       const src = fs.readFileSync(file, "utf8");
-      expect(src, c.path).toMatch(/export async function GET/);
+      expect(src, c.path).toMatch(/export const GET = withRequestLog\(async function GET/);
       expect(src, c.path).toMatch(/CRON_SECRET/);
       expect(src, c.path).toMatch(/safeEqual\(/);
     }

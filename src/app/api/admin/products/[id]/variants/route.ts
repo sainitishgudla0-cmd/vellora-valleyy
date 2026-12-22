@@ -4,8 +4,9 @@ import { writeAudit } from "@/lib/auth/audit";
 import { addVariant } from "@/lib/content/products";
 import { refreshStorefront } from "@/lib/content/refresh";
 import { variantCreateSchema } from "@/lib/content/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withRequestLog(async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "catalog:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -18,4 +19,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   refreshStorefront();
   return json({ ok: true, ...r.value }, 201);
-}
+});

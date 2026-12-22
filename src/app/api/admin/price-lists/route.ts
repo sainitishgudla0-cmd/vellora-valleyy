@@ -4,17 +4,18 @@ import { json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { priceListCreateSchema } from "@/lib/wholesale/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const auth = await requireAdmin(req, "wholesale:read");
   if ("response" in auth) return auth.response;
   const lists = await db.priceList.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { items: true, accounts: true } } } });
   return json({ priceLists: lists.map((l) => ({ id: l.id, name: l.name, description: l.description, active: l.active, items: l._count.items, accounts: l._count.accounts })) });
-}
+});
 
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireAdmin(req, "pricing:write");
   if ("response" in auth) return auth.response;
   const parsed = await parseBody(req, priceListCreateSchema);
@@ -33,4 +34,4 @@ export async function POST(req: Request) {
     }
     throw e;
   }
-}
+});

@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
 import { safePaymentConfig } from "@/lib/payments";
 import { createRefund, listOrderRefunds } from "@/lib/payments/refunds";
+import { withRequestLog } from "@/lib/request-log";
 
 const schema = z
   .object({
@@ -18,15 +19,15 @@ const schema = z
   .strict();
 
 /** Refund ledger and balances for an order. Contract: docs/API-CONTRACTS.md (Admin). */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withRequestLog(async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "admin:read");
   if ("response" in auth) return auth.response;
   const r = await listOrderRefunds((await params).id);
   return r ? json(r) : fail("Order not found", 404);
-}
+});
 
 /** Start a full or partial refund of an order's captured online payment (M10-T4). Owner-only (`refunds:write`). */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withRequestLog(async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "refunds:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -53,4 +54,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       // not_refundable, exceeds_refundable, fully_refunded, key_reused
       return NextResponse.json({ error: r.message, code: r.code, remainingPaise: r.remaining }, { status: 409 });
   }
-}
+});

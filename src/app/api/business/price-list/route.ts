@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { json } from "@/lib/api";
 import { requireBusiness } from "@/lib/wholesale/auth";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
  * The approved buyer's own wholesale prices: the tiers of THEIR price list plus MOQ / case pack, per variant. Retail
  * endpoints never carry these, and another account's list is unreachable (the list id comes from the account, not the request).
  */
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const auth = await requireBusiness(req);
   if ("response" in auth) return auth.response;
   const { account } = auth;
@@ -26,4 +27,4 @@ export async function GET(req: Request) {
     byVariant.set(i.variantId, e);
   }
   return json({ paymentTerms: account.paymentTerms, items: [...byVariant.values()] });
-}
+});

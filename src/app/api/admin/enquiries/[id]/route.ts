@@ -3,8 +3,9 @@ import { db } from "@/lib/db";
 import { fail, json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
+import { withRequestLog } from "@/lib/request-log";
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "enquiries:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -13,4 +14,4 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const e = await db.enquiry.update({ where: { id: id }, data: parsed.data }).catch(() => null);
   await writeAudit({ action: "enquiry.update", outcome: e ? "success" : "rejected", admin: auth.admin, targetType: "enquiry", targetId: id, details: { status: parsed.data.status, ...(e ? {} : { code: "not_found" }) } });
   return e ? json({ ok: true }) : fail("Enquiry not found", 404);
-}
+});

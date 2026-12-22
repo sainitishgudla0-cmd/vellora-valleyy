@@ -5,6 +5,7 @@ import { fail, json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
 import { OFFLINE_METHODS, updateOrderAsAdmin } from "@/lib/orders/admin-update";
+import { withRequestLog } from "@/lib/request-log";
 
 const schema = z.object({
   // Derived from the Prisma enums so the API and the database cannot drift apart.
@@ -19,7 +20,7 @@ const schema = z.object({
 });
 
 /** Contract: docs/API-CONTRACTS.md (Admin). Every change goes through the order state machine (ADR 0010). */
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "orders:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -57,4 +58,4 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       // invalid_transition, actor_not_allowed, stale_state, payment_edit_not_allowed, no_payment_record, reference_in_use
       return NextResponse.json({ error: r.message, code: r.code }, { status: 409 });
   }
-}
+});
