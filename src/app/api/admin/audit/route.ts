@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { fail, json } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const query = z.object({
 });
 
 /** Owner-only read of the audit log, newest first. Page with `before=<createdAt of the last row>`. */
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const auth = await requireAdmin(req, "users:manage");
   if ("response" in auth) return auth.response;
   const sp = new URL(req.url).searchParams;
@@ -25,4 +26,4 @@ export async function GET(req: Request) {
     take: limit,
   });
   return json({ entries: rows });
-}
+});

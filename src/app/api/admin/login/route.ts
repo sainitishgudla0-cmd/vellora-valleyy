@@ -5,12 +5,13 @@ import { adminConfigured, cookieOptions, requireSameOrigin, revokeSession, sessi
 import { loginLegacy, loginWithPassword } from "@/lib/auth/login";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
+import { withRequestLog } from "@/lib/request-log";
 
 // `email` is optional only for the transition: without it the shared ADMIN_PASSWORD login is attempted (ADR 0012).
 const schema = z.object({ email: z.string().trim().min(3).max(200).optional(), password: z.string().min(1).max(200) });
 
 /** Contract: docs/API-CONTRACTS.md (Admin). Every failure is the same 401; the reason is only in the audit log. */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const cross = requireSameOrigin(req);
   if (cross) return cross;
   if (!adminConfigured()) return fail("Admin is not configured. Set SESSION_SECRET (24+ characters) and create an owner account.", 503);
@@ -30,4 +31,4 @@ export async function POST(req: Request) {
   const res = NextResponse.json(role ? { ok: true, role } : { ok: true });
   res.cookies.set(SESSION_COOKIE, result.token, cookieOptions());
   return res;
-}
+});

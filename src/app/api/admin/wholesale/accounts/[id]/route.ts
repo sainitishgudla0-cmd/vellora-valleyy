@@ -6,10 +6,11 @@ import { writeAudit } from "@/lib/auth/audit";
 import { updateAccountAsAdmin } from "@/lib/wholesale/accounts";
 import { accountPatchSchema } from "@/lib/wholesale/schemas";
 import { accountAdminView } from "@/lib/wholesale/views";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withRequestLog(async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "wholesale:read");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -17,10 +18,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!a) return fail("Account not found", 404);
   const [orders, quotes] = await Promise.all([db.order.count({ where: { businessAccountId: id } }), db.quote.count({ where: { businessAccountId: id } })]);
   return json({ account: accountAdminView(a), orders, quotes });
-}
+});
 
 /** Approve / reject / suspend / close, set the price list, payment terms and credit limit (paise). Status moves follow the account graph. */
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "wholesale:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -33,4 +34,4 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (r.code === "not_found") return fail(r.message, 404);
   if (r.code === "credit_limit_required" || r.code === "price_list_not_found") return fail(r.message, 422);
   return NextResponse.json({ error: r.message, code: r.code }, { status: 409 });
-}
+});

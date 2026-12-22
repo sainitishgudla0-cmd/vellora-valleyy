@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { OtpConfigError, resolveOtpConfig } from "@/lib/env/otp-config";
 import { addressCreateSchema, addressPatchSchema, claimSchema, consentSchema, deleteAccountSchema, otpRequestSchema, otpVerifySchema, profilePatchSchema } from "@/lib/account/schemas";
+import { handlers } from "../support/route-source";
 
 describe("customer OTP configuration (fails closed)", () => {
   const cfg = (env: Record<string, string>) => resolveOtpConfig(env);
@@ -55,10 +56,6 @@ describe("account routes", () => {
   const PRE_SESSION = new Set(["otp/request/route.ts", "otp/verify/route.ts", "logout/route.ts"]);
   const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name === "route.ts" ? [path.join(d, e.name)] : []));
   const files = walk(ROOT);
-  const handlers = (src: string) => {
-    const found = [...src.matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\b/g)];
-    return found.map((m, i) => ({ method: m[1], body: src.slice(m.index!, found[i + 1]?.index ?? src.length) }));
-  };
   it("finds the routes", () => expect(files.length).toBeGreaterThanOrEqual(11));
   it.each(files)("%s is gated", (f) => {
     const rel = path.relative(ROOT, f).split(path.sep).join("/");

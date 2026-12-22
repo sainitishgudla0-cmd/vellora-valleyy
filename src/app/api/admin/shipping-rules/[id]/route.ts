@@ -4,8 +4,9 @@ import { fail, json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { shippingRulePatchSchema } from "@/lib/fulfilment/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "fulfilment:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -26,9 +27,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
     throw e;
   }
-}
+});
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = withRequestLog(async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "fulfilment:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -39,4 +40,4 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   });
   if (!deleted) await writeAudit({ action: "shipping_rule.delete", outcome: "rejected", admin: auth.admin, targetType: "shipping_rule", targetId: id, details: { code: "not_found" } });
   return deleted ? json({ ok: true }) : fail("Shipping rule not found", 404);
-}
+});

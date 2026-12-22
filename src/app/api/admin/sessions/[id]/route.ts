@@ -2,9 +2,10 @@ import { db } from "@/lib/db";
 import { fail, json } from "@/lib/api";
 import { requireAdmin, revokeSession } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
+import { withRequestLog } from "@/lib/request-log";
 
 /** Revoke a session: your own, or any (owners). The cookie holding it stops working on its next request. */
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = withRequestLog(async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "admin:read");
   if ("response" in auth) return auth.response;
   const { admin } = auth;
@@ -15,4 +16,4 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const revoked = await revokeSession(id);
   await writeAudit({ action: "session.revoke", outcome: revoked ? "success" : "rejected", admin, targetType: "admin_session", targetId: id });
   return json({ ok: true, revoked });
-}
+});

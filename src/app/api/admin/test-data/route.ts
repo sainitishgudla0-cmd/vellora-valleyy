@@ -4,9 +4,10 @@ import { releaseHoldsForOrders } from "@/lib/inventory/order-stock";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit } from "@/lib/auth/audit";
 import { TEST_ENQUIRY_WHERE, TEST_ORDER_WHERE, TEST_SUBSCRIBER_WHERE } from "@/lib/test-data";
+import { withRequestLog } from "@/lib/request-log";
 
 /** Deletes only records created by the automated tests (admin session required). */
-export async function DELETE(req: Request) {
+export const DELETE = withRequestLog(async function DELETE(req: Request) {
   const auth = await requireAdmin(req, "testdata:write");
   if ("response" in auth) return auth.response;
   const [orders, enquiries, subscribers] = await db.$transaction(async (tx) => {
@@ -18,4 +19,4 @@ export async function DELETE(req: Request) {
   });
   await writeAudit({ action: "testdata.delete", outcome: "success", admin: auth.admin, details: { orders: orders.count, enquiries: enquiries.count, subscribers: subscribers.count } });
   return json({ ok: true, orders: orders.count, enquiries: enquiries.count, subscribers: subscribers.count });
-}
+});

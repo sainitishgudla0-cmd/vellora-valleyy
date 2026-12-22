@@ -4,9 +4,10 @@ import { cookieOptions, CUSTOMER_COOKIE, customerAuthConfigured, customerFromReq
 import { verifyOtp } from "@/lib/auth/otp";
 import { otpVerifySchema } from "@/lib/account/schemas";
 import { rateLimit } from "@/lib/rate-limit";
+import { withRequestLog } from "@/lib/request-log";
 
 /** Exchanges the emailed code for a session cookie. First sign-in for an address needs `acceptTerms: true` (creates the account). */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const cross = requireCustomerSameOrigin(req);
   if (cross) return cross;
   if (!customerAuthConfigured()) return fail("Sign-in is not available right now.", 503);
@@ -23,4 +24,4 @@ export async function POST(req: Request) {
   const res = NextResponse.json({ ok: true, created: r.created });
   res.cookies.set(CUSTOMER_COOKIE, r.token, cookieOptions());
   return res;
-}
+});

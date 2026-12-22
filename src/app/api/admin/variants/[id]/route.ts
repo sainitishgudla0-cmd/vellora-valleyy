@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { effectiveInStock } from "@/lib/inventory/availability";
 import { MAX_STOCK_DELTA, updateVariantInventory } from "@/lib/inventory/adjust";
+import { withRequestLog } from "@/lib/request-log";
 
 const reason = z.string().trim().min(3).max(200);
 const schema = z
@@ -22,7 +23,7 @@ const schema = z
   })
   .refine((b) => b.trackInventory === undefined || b.reason !== undefined, { message: "A reason is required to change inventory tracking", path: ["reason"] });
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "variants:write");
   if ("response" in auth) return auth.response;
   const { admin } = auth;
@@ -88,7 +89,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     trackInventory: v.trackInventory,
     ...(v.trackInventory && { stockQuantity: v.stockQuantity, reserved: v.reserved, available: Math.max(0, v.stockQuantity - v.reserved) }),
   });
-}
+});
 
 function conflict(code: string, message: string) {
   return Response.json({ error: message, code }, { status: 409 });

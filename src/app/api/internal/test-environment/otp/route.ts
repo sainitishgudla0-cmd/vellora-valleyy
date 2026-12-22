@@ -3,6 +3,7 @@ import { resolveAppEnv } from "@/lib/env/app-env";
 import { resolveOtpConfig } from "@/lib/env/otp-config";
 import { assertDisposableDatabase, assertTestTargetDeclared } from "@/lib/env/test-safety";
 import { mockOtpOutbox } from "@/lib/auth/otp-sender";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * route does not exist (404): production and preview, a server without the mock sender (which those environments cannot have),
  * and any server whose database is not declared disposable.
  */
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const NOT_FOUND = () => fail("Not found", 404);
   try {
     const appEnv = resolveAppEnv();
@@ -26,4 +27,4 @@ export async function GET(req: Request) {
   const email = new URL(req.url).searchParams.get("email")?.trim().toLowerCase() ?? "";
   const entry = [...mockOtpOutbox].reverse().find((o) => o.email === email);
   return entry ? json({ code: entry.code }) : NOT_FOUND();
-}
+});

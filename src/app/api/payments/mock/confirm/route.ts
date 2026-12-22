@@ -6,6 +6,7 @@ import { confirmMockPayment } from "@/lib/payments/mock-confirm";
 import { MOCK_CONFIRM_HEADER, mockConfirmKeyConfigured, mockConfirmKeyValid } from "@/lib/payments/mock-auth";
 import { MOCK_PAYMENT_LABEL } from "@/lib/payments/labels";
 import { rateLimit } from "@/lib/rate-limit";
+import { withRequestLog } from "@/lib/request-log";
 
 // strict: a client cannot smuggle in a provider, mode, amount or status
 const schema = z.strictObject({
@@ -20,7 +21,7 @@ const NOT_FOUND = () => fail("Not found", 404);
 const CONFLICT = "This mock payment cannot be applied to the order in its current state. No changes were made.";
 
 /** Contract: docs/API-CONTRACTS.md#mock-payment-confirm. Development/test only (ADR 0008). */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   // 1. The route does not exist unless the server's own configuration says mock mode in development/test.
   const cfg = safePaymentConfig();
   if (!cfg || cfg.mode !== "mock" || (cfg.appEnv !== "development" && cfg.appEnv !== "test")) return NOT_FOUND();
@@ -50,4 +51,4 @@ export async function POST(req: Request) {
       log.error("payments.mock_confirm_conflict", { order: parsed.data.orderNumber, reason: result.reason });
       return fail(CONFLICT, 409);
   }
-}
+});

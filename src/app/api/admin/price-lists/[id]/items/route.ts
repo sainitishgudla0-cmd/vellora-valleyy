@@ -3,12 +3,13 @@ import { fail, json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { priceTiersSchema } from "@/lib/wholesale/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 /**
  * Replace ALL tiers of one variant in a list (`tiers: []` removes it). Rules: distinct `minQty`, unit prices never rise as
  * the quantity rises, and no tier above the variant's MRP. Amounts are paise.
  */
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = withRequestLog(async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "pricing:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -37,4 +38,4 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     await writeAuditTx(tx, { action: "price_list.items", outcome: "success", admin: auth.admin, targetType: "price_list", targetId: id, details: { variantId, tiers: sorted.map((t) => [t.minQty, t.unitPrice]) } });
   });
   return json({ ok: true, tiers: sorted });
-}
+});

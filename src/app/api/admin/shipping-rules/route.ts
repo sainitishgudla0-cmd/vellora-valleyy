@@ -4,18 +4,19 @@ import { json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { shippingRuleSchema } from "@/lib/fulfilment/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const auth = await requireAdmin(req, "fulfilment:read");
   if ("response" in auth) return auth.response;
   const rules = await db.shippingRule.findMany({ orderBy: { pincodePrefix: "asc" } });
   return json({ rules, legacyMode: rules.filter((r) => r.active).length === 0 });
-}
+});
 
 /** With no active rule every pincode is served at the site's default fee; with any active rule an order's pincode needs a matching one (longest prefix wins; empty prefix = catch-all). Amounts are paise. */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireAdmin(req, "fulfilment:write");
   if ("response" in auth) return auth.response;
   const parsed = await parseBody(req, shippingRuleSchema);
@@ -34,4 +35,4 @@ export async function POST(req: Request) {
     }
     throw e;
   }
-}
+});

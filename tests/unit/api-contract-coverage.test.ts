@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { handlers } from "../support/route-source";
 
 const API_ROOT = "src/app/api";
 const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name === "route.ts" ? [path.join(d, e.name)] : []));
@@ -16,7 +17,7 @@ const norm = (p: string) => p.replace(/\[[^\]]+\]/g, "[]");
 const routes = walk(API_ROOT).map((file) => {
   const f = file.split(path.sep).join("/");
   const route = "/api" + f.slice(API_ROOT.length).replace(/\/route\.ts$/, "");
-  const methods = [...fs.readFileSync(f, "utf8").matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1]).sort();
+  const methods = handlers(fs.readFileSync(f, "utf8")).map((h) => h.method).sort();
   return { file: f, route, methods };
 });
 

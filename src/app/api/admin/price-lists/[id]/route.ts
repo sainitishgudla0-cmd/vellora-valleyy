@@ -4,19 +4,20 @@ import { fail, json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { priceListPatchSchema } from "@/lib/wholesale/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withRequestLog(async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "wholesale:read");
   if ("response" in auth) return auth.response;
   const { id } = await params;
   const l = await db.priceList.findUnique({ where: { id }, include: { items: { orderBy: [{ variantId: "asc" }, { minQty: "asc" }], include: { variant: { select: { sku: true, label: true, price: true, mrp: true, product: { select: { name: true } } } } } } } });
   if (!l) return fail("Price list not found", 404);
   return json({ priceList: { id: l.id, name: l.name, description: l.description, active: l.active, items: l.items.map((i) => ({ variantId: i.variantId, sku: i.variant.sku, product: i.variant.product.name, label: i.variant.label, retailPrice: i.variant.price, mrp: i.variant.mrp, minQty: i.minQty, unitPrice: i.unitPrice })) } });
-}
+});
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "pricing:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -37,10 +38,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
     throw e;
   }
-}
+});
 
 /** Only an unused list can be deleted; otherwise deactivate it (accounts then fall back to retail prices). */
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = withRequestLog(async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "pricing:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -58,4 +59,4 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     await writeAuditTx(tx, { action: "price_list.delete", outcome: "success", admin: auth.admin, targetType: "price_list", targetId: id });
   });
   return json({ ok: true });
-}
+});

@@ -4,21 +4,22 @@ import { json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { taxRateSchema } from "@/lib/fulfilment/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = withRequestLog(async function GET(req: Request) {
   const auth = await requireAdmin(req, "fulfilment:read");
   if ("response" in auth) return auth.response;
   const rates = await db.taxRate.findMany({ orderBy: [{ code: "asc" }, { effectiveFrom: "desc" }], take: 500 });
   return json({ rates: rates.map((r) => ({ id: r.id, code: r.code, rateBp: r.rateBp, effectiveFrom: r.effectiveFrom.toISOString().slice(0, 10), note: r.note })) });
-}
+});
 
 /**
  * Add a GST rate (basis points) for an HSN code or `DELIVERY`, effective from a date. Append-only: a change of rate is a new row
  * with a later date; invoices already issued are frozen and never change. Rates are set with the accountant's sign-off (owner only).
  */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireAdmin(req, "tax:write");
   if ("response" in auth) return auth.response;
   const parsed = await parseBody(req, taxRateSchema);
@@ -39,4 +40,4 @@ export async function POST(req: Request) {
     }
     throw e;
   }
-}
+});

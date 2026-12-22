@@ -4,11 +4,12 @@ import { writeAudit } from "@/lib/auth/audit";
 import { removeVariant, updateVariantDetails } from "@/lib/content/products";
 import { refreshStorefront } from "@/lib/content/refresh";
 import { variantPatchSchema } from "@/lib/content/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /** What is printed on a pack: size, barcode, MRP, shelf life, HS code, photo, and its selling price. Stock has its own route. */
-export async function PATCH(req: Request, { params }: Ctx) {
+export const PATCH = withRequestLog(async function PATCH(req: Request, { params }: Ctx) {
   const auth = await requireAdmin(req, "catalog:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -21,9 +22,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   refreshStorefront();
   return json({ ok: true, ...r.value });
-}
+});
 
-export async function DELETE(req: Request, { params }: Ctx) {
+export const DELETE = withRequestLog(async function DELETE(req: Request, { params }: Ctx) {
   const auth = await requireAdmin(req, "catalog:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -34,4 +35,4 @@ export async function DELETE(req: Request, { params }: Ctx) {
   }
   refreshStorefront();
   return json({ ok: true });
-}
+});

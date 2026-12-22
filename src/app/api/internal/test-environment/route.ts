@@ -1,6 +1,7 @@
 import { fail, json } from "@/lib/api";
 import { resolveAppEnv } from "@/lib/env/app-env";
 import { assertDisposableDatabase, assertTestTargetDeclared } from "@/lib/env/test-safety";
+import { withRequestLog } from "@/lib/request-log";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
  * Production and preview deployments always answer 404, so a test runner can never confirm them as disposable.
  * Elsewhere it reports whether THIS server's own database is disposable; tests abort unless testWritesAllowed is true.
  */
-export async function GET() {
+export const GET = withRequestLog(async function GET() {
   let appEnv;
   try {
     appEnv = resolveAppEnv();
@@ -26,4 +27,4 @@ export async function GET() {
     reasons.push(e instanceof Error ? e.message : String(e));
   }
   return json({ appEnv, testWritesAllowed: reasons.length === 0, reasons });
-}
+});

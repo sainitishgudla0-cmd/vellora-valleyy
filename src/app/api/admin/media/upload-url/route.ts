@@ -5,6 +5,7 @@ import { writeAudit } from "@/lib/auth/audit";
 import { errorName, log } from "@/lib/log";
 import { isAllowedMediaUrl } from "@/lib/media/rules";
 import { issueVideoUpload, mediaMode } from "@/lib/media/storage";
+import { withRequestLog } from "@/lib/request-log";
 
 const schema = z.object({
   type: z.literal("blob.generate-presigned-url"),
@@ -15,7 +16,7 @@ const schema = z.object({
  * Lets the signed-in browser put ONE video into the store (Vercel Functions cannot receive bodies above 4.5 MB). The
  * request shape is the Blob SDK's; the URL is limited to that path, the video types, the size cap and 30 minutes.
  */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   const auth = await requireAdmin(req, "catalog:write");
   if ("response" in auth) return auth.response;
   const parsed = await parseBody(req, schema);
@@ -30,4 +31,4 @@ export async function POST(req: Request) {
     await writeAudit({ action: "media.upload_url", outcome: "failed", admin: auth.admin, targetType: "media" });
     return fail("The upload could not be started. Please try again.", 503);
   }
-}
+});

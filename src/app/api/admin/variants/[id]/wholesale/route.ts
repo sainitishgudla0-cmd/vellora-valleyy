@@ -3,9 +3,10 @@ import { fail, json, parseBody } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth/admin";
 import { writeAudit, writeAuditTx } from "@/lib/auth/audit";
 import { wholesaleTermsSchema } from "@/lib/wholesale/schemas";
+import { withRequestLog } from "@/lib/request-log";
 
 /** Wholesale MOQ and case pack for a variant (1 / 1 = no restriction). Never affects retail checkout. */
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PUT = withRequestLog(async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req, "pricing:write");
   if ("response" in auth) return auth.response;
   const { id } = await params;
@@ -21,4 +22,4 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     return row;
   });
   return json({ ok: true, moq: t.moq, casePack: t.casePack });
-}
+});

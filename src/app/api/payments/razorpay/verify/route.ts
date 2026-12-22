@@ -3,6 +3,7 @@ import { fail, json, parseBody } from "@/lib/api";
 import { safePaymentConfig } from "@/lib/payments";
 import { verifyRazorpayCheckout } from "@/lib/payments/razorpay-verify";
 import { rateLimit } from "@/lib/rate-limit";
+import { withRequestLog } from "@/lib/request-log";
 
 const schema = z.object({
   orderNumber: z.string().max(40),
@@ -16,7 +17,7 @@ const CONFLICT_MESSAGE =
   "We received your payment confirmation but could not apply it to this order automatically. Please contact us with your order number and we will resolve it.";
 
 /** Contract: docs/API-CONTRACTS.md#payment-verify */
-export async function POST(req: Request) {
+export const POST = withRequestLog(async function POST(req: Request) {
   if (!(await rateLimit("payment-verify", 20, 10 * 60_000))) return fail("Too many attempts. Please wait a few minutes and try again.", 429);
   const parsed = await parseBody(req, schema);
   if ("response" in parsed) return parsed.response;
@@ -44,4 +45,4 @@ export async function POST(req: Request) {
     case "conflict":
       return fail(CONFLICT_MESSAGE, 409);
   }
-}
+});
