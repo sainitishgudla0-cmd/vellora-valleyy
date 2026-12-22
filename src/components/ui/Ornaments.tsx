@@ -143,14 +143,19 @@ export function Polaroid({
   );
 }
 
-/** Infinite horizontal marquee. Children are duplicated for a seamless loop. */
+/**
+ * Infinite horizontal marquee. Children are duplicated for a seamless loop. The second copy is hidden from screen readers, so if
+ * the children hold links pass `copy`: the same content with `tabIndex={-1}` on each link (still clickable, not a second Tab stop).
+ */
 export function Marquee({
   children,
+  copy = children,
   className,
   speed = 40,
   reverse,
 }: {
   children: ReactNode;
+  copy?: ReactNode;
   className?: string;
   speed?: number;
   reverse?: boolean;
@@ -163,7 +168,7 @@ export function Marquee({
       >
         <div className="flex shrink-0 items-center">{children}</div>
         <div className="flex shrink-0 items-center" aria-hidden>
-          {children}
+          {copy}
         </div>
       </div>
     </div>

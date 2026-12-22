@@ -55,7 +55,7 @@ export function CartView() {
                 className="grid grid-cols-[80px_1fr] gap-4 border-b border-forest/15 py-5 md:grid-cols-[1fr_140px_120px_40px] md:items-center"
               >
                 <div className="contents md:flex md:items-center md:gap-4">
-                  <Link href={`/product/${l.slug}`} className="relative row-span-2 h-[96px] w-[80px] shrink-0 overflow-hidden rounded-[10px] bg-dough md:h-[110px] md:w-[92px]">
+                  <Link href={`/product/${l.slug}`} tabIndex={-1} aria-hidden className="relative row-span-2 h-[96px] w-[80px] shrink-0 overflow-hidden rounded-[10px] bg-dough md:h-[110px] md:w-[92px]">
                     <Image src={l.image} alt="" fill sizes="92px" className="object-cover transition-transform duration-700 hover:scale-110" />
                   </Link>
                   <div>

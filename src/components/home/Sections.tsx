@@ -22,22 +22,25 @@ import {
 
 /* ───────────────────────── Category ticker ───────────────────────── */
 export function CategoryTicker() {
+  const tiles = (tabIndex?: number) =>
+    categories.map((c) => (
+      <Link
+        key={c.slug}
+        tabIndex={tabIndex}
+        href={`/shop?category=${c.slug}`}
+        className="tile-notch group mx-1.5 flex h-[86px] w-[250px] items-center gap-3 bg-dough px-6 transition-colors duration-500 hover:bg-sage"
+      >
+        <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full">
+          <Image src={c.image} alt="" fill sizes="56px" className="object-cover transition-transform duration-700 group-hover:scale-125" />
+        </span>
+        <span className="display text-[22px] leading-[0.9]">{c.name}</span>
+      </Link>
+    ));
   return (
     <section aria-label="Product categories" className="pb-4 pt-10 lg:pt-14">
       <p className="mb-5 text-center text-[12px] text-forest/70">Seven ways to taste the valley:</p>
-      <Marquee speed={55}>
-        {categories.map((c) => (
-          <Link
-            key={c.slug}
-            href={`/shop?category=${c.slug}`}
-            className="tile-notch group mx-1.5 flex h-[86px] w-[250px] items-center gap-3 bg-dough px-6 transition-colors duration-500 hover:bg-sage"
-          >
-            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full">
-              <Image src={c.image} alt="" fill sizes="56px" className="object-cover transition-transform duration-700 group-hover:scale-125" />
-            </span>
-            <span className="display text-[22px] leading-[0.9]">{c.name}</span>
-          </Link>
-        ))}
+      <Marquee speed={55} copy={tiles(-1)}>
+        {tiles()}
       </Marquee>
     </section>
   );

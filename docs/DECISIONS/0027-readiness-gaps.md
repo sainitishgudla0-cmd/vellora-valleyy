@@ -14,3 +14,9 @@
 - **Scanning.** CodeQL on every push and weekly; Dependabot weekly for minor and patch updates. Dependabot works by opening pull requests
   (to `backend/development`): the "no pull requests" rule is about our own work. Both the weekly scan and Dependabot start only once
   these files are on `main`. Dependabot *alerts* are a separate repository setting for an admin.
+- **Accessibility pass (2026-12-22).** Scanned 11 storefront pages (desktop and mobile) and 7 admin screens with axe-core plus a Tab walk
+  (first 70 stops). Fixed without a visual change: links in the hidden half of the home ticker were Tab stops, the cart picture link had no name, and the
+  offer badge was missing from the card's link name. `accessibility.spec.ts` now also fails on Tab stops inside hidden content and checks
+  the cart with an item in it. **Open, needs the owner's design approval:** small text in `text-forest/40` to `/70` is below the 4.5:1
+  contrast minimum (measured 2.7 to 4.4); `/75` passes on every brand background. The gold focus ring is also faint on cream. Text over
+  photos and screen-reader use still need a person.
