@@ -120,7 +120,7 @@ function buildMainShape(url: string) {
 function initSchemaFile(): string | null {
   const g = spawnSync("git", ["show", "aaeb082:prisma/schema.prisma"], { cwd: root, encoding: "utf8" });
   if (g.status !== 0) return null;
-  const f = path.join(os.tmpdir(), `schema-0_init-${tag}.prisma`);
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "schema-0_init-")), "schema.prisma"); // private, unpredictable directory
   fs.writeFileSync(f, g.stdout);
   return f;
 }
@@ -137,7 +137,7 @@ async function rehearsalA() {
     if (initSchema) {
       const d = prisma(["migrate", "diff", "--from-url", url, "--to-schema-datamodel", initSchema, "--script", "--exit-code"], url);
       check("runbook step 3: diff against the 0_init schema is empty (exit 0)", d.status === 0 && /empty migration/i.test(d.out), d.out.slice(-300));
-      fs.rmSync(initSchema, { force: true });
+      fs.rmSync(path.dirname(initSchema), { recursive: true, force: true });
     } else {
       console.log("  - runbook step 3 diff skipped (git history for aaeb082 not available here)");
     }

@@ -62,7 +62,7 @@ describe("critical audit ratchet", () => {
     expect(Object.keys(owners).sort()).toEqual([...CRITICAL_AUDIT_ACTIONS].sort());
     for (const [action, file] of Object.entries(owners)) {
       const s = sources.find((x) => x.f === file)!.s;
-      expect(s, `${file} must write ${action} with writeAuditTx`).toMatch(new RegExp(`writeAuditTx\\(tx, \\{ action: "${action.replace(/\./g, "\\.")}"`));
+      expect(s, `${file} must write ${action} with writeAuditTx`).toMatch(new RegExp(`writeAuditTx\\(tx, \\{ action: "${action.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
     }
   });
 });

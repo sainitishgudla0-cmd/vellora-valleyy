@@ -37,8 +37,14 @@ const asCookieHeader = (res: import("@playwright/test").APIResponse) => {
 export async function adminApi(): Promise<APIRequestContext> {
   if (!hasOwner()) throw new Error("UI_TEST_ADMIN_EMAIL / UI_TEST_ADMIN_PASSWORD are required for admin API steps");
   const withCookie = (cookie: string) => pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { cookie } });
-  if (fs.existsSync(STATE)) {
-    const cached = await withCookie(fs.readFileSync(STATE, "utf8"));
+  let saved = "";
+  try {
+    saved = fs.readFileSync(STATE, "utf8");
+  } catch {
+    /* no cached session yet */
+  }
+  if (saved) {
+    const cached = await withCookie(saved);
     if ((await cached.get("/api/admin/me")).ok()) return cached;
     await cached.dispose();
   }

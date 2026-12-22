@@ -11,6 +11,7 @@
  * sign-in sender and a fake seller GSTIN so the account, wholesale and invoice journeys can run; visual baselines are compared where they exist.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { assertDisposableDatabase, assertTestTargetDeclared } from "../src/lib/env/test-safety";
 import { gstinCheckChar } from "../src/lib/wholesale/gstin";
 import { loadLocalEnv } from "./lib/safety";
@@ -79,7 +80,7 @@ async function main() {
     // since M11 P1-T5). Created through the same guarded bootstrap script operators use, against this run's disposable
     // database, with a throwaway password that never leaves this process.
     const ownerEmail = `smoke.ui-owner-${Date.now()}@example.com`;
-    const ownerPassword = `ui-test-${Math.random().toString(36).slice(2)}-passphrase`;
+    const ownerPassword = `ui-test-${randomBytes(12).toString("hex")}-passphrase`;
     step("test owner account", "npm", ["run", "-s", "admin:bootstrap", "--", "--email", ownerEmail, "--name", "UI Test Owner", "--additional-owner"], { ADMIN_BOOTSTRAP_PASSWORD: ownerPassword });
     step("API smoke test", "npm", ["run", "-s", "test:api"], { BASE_URL: BASE, SMOKE_ADMIN_EMAIL: ownerEmail, SMOKE_ADMIN_PASSWORD: ownerPassword });
     step("performance and stock contention", "npm", ["run", "-s", "test:perf"], { BASE_URL: BASE, SMOKE_ADMIN_EMAIL: ownerEmail, SMOKE_ADMIN_PASSWORD: ownerPassword });
