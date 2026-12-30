@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { adminConfigured } from "@/lib/admin-auth";
 import { currentAdmin, legacyLoginEnabled } from "@/lib/auth/admin";
 import { AdminLogin } from "@/components/admin/AdminControls";
 import { InsightsDashboard } from "@/components/admin/insights/InsightsDashboard";
-import { parseRange } from "@/lib/ops/insights";
+import { InsightsSkeleton } from "@/components/admin/insights/InsightsSkeleton";
+import { parseRange, type InsightRange } from "@/lib/ops/insights";
 import { loadInsights } from "@/lib/ops/insights-data";
 
 export const metadata: Metadata = { title: "Admin insights", robots: { index: false, follow: false } };
@@ -27,17 +29,19 @@ export default async function AdminInsightsPage({ searchParams }: { searchParams
     );
 
   const range = parseRange((await searchParams).range);
-  const now = new Date();
-  const view = await loadInsights(range, now);
+  // keyed by range: switching the period shows the skeleton again and replays the entrance animation
   return (
     <div className="mx-auto w-full max-w-[1480px] px-3 py-6 sm:px-5">
-      <InsightsDashboard
-        summary={view.summary}
-        activity={view.activity}
-        truncated={view.truncated}
-        identity={admin.legacy ? "Shared password" : `${admin.label} · ${admin.role}`}
-        generatedAt={now.toISOString()}
-      />
+      <Suspense key={range} fallback={<InsightsSkeleton />}>
+        <Insights range={range} identity={admin.legacy ? "Shared password" : `${admin.label} · ${admin.role}`} />
+      </Suspense>
     </div>
   );
+}
+
+/** Rendered only after the sign-in and permission checks above. */
+async function Insights({ range, identity }: { range: InsightRange; identity: string }) {
+  const now = new Date();
+  const view = await loadInsights(range, now);
+  return <InsightsDashboard summary={view.summary} activity={view.activity} truncated={view.truncated} identity={identity} generatedAt={now.toISOString()} />;
 }

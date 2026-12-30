@@ -41,6 +41,28 @@
   --down: #ff8a7f;
   --shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.7);
 }
+/* before the saved theme is known (server HTML), follow the device setting instead of flashing light */
+@media (prefers-color-scheme: dark) {
+  .root:not([data-theme]) {
+    --bg: radial-gradient(1100px 600px at 0% -10%, rgba(47, 122, 64, 0.35) 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(109, 90, 214, 0.28) 0%, transparent 55%),
+      radial-gradient(900px 700px at 60% 120%, rgba(230, 172, 22, 0.16) 0%, transparent 60%), #0a110d;
+    --panel: rgba(255, 255, 255, 0.045);
+    --panel-strong: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.09);
+    --text: #eef3ec;
+    --muted: rgba(238, 243, 236, 0.56);
+    --faint: rgba(238, 243, 236, 0.09);
+    --accent: #7fd18c;
+    --accent-2: #f4cb4d;
+    --accent-3: #8ea8ff;
+    --accent-4: #d58bd8;
+    --accent-5: #c2e05a;
+    --up: #7fd18c;
+    --down: #ff8a7f;
+    --shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.7);
+  }
+}
 
 .layout {
   display: grid;
@@ -65,15 +87,17 @@
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
+/* the panel runs the full height of the page; its contents stay in view while scrolling */
 .sidebar {
+  padding: 16px 12px;
+}
+.sideInner {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 16px 12px;
   position: sticky;
   top: 120px;
-  align-self: start;
-  min-height: calc(100vh - 150px);
+  min-height: min(calc(100vh - 150px), 100%);
 }
 .brand {
   display: flex;
@@ -282,30 +306,80 @@
   color: var(--muted);
 }
 
+/* 12 columns: 6 + 3 + 3, then 5 + 4 + 3; pairs on smaller screens, one column on phones */
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 12px;
 }
-@media (max-width: 1279px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.wChart {
+  grid-column: span 6;
+}
+.wSide,
+.wMix {
+  grid-column: span 3;
+}
+.wProducts {
+  grid-column: span 5;
+}
+.wActivity {
+  grid-column: span 4;
+}
+@media (max-width: 1379px) {
+  .wChart,
+  .wMix {
+    grid-column: span 12;
   }
-  .span2 {
-    grid-column: span 2;
+  .wSide,
+  .wProducts,
+  .wActivity {
+    grid-column: span 6;
   }
 }
 @media (max-width: 767px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .span2 {
-    grid-column: auto;
+  .grid > * {
+    grid-column: span 12;
   }
 }
 .card {
+  display: flex;
+  flex-direction: column;
   padding: 16px;
   min-width: 0;
+}
+/* rows share the card's full height, so a short list leaves no gap below it */
+.fill {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.donut {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: space-around;
+  justify-content: center;
+  gap: 14px 20px;
+}
+.donut > svg {
+  flex: none;
+}
+.donutLegend {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+}
+.mix {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: center;
+  gap: 12px 32px;
 }
 .cardHead {
   display: flex;
@@ -352,7 +426,7 @@
 
 .barRow {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) 36px;
+  grid-template-columns: 120px minmax(0, 1fr) 32px;
   align-items: center;
   gap: 10px;
   font-size: 12px;
@@ -432,6 +506,16 @@
   gap: 3px;
   height: 40px;
 }
+@media (max-width: 639px) {
+  .strip {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .hours {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
 .hour {
   border-radius: 3px;
   background: var(--accent);
@@ -448,23 +532,120 @@
   padding: 0 6px;
 }
 
+/* --- motion: cards rise in one after another, then the figures inside them draw themselves --- */
 .fadeIn {
-  animation: fadeIn 0.5s ease both;
+  animation: fadeIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.kpis > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.kpis > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.kpis > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.kpis > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.grid > :nth-child(1) {
+  animation-delay: 160ms;
+}
+.grid > :nth-child(2) {
+  animation-delay: 240ms;
+}
+.grid > :nth-child(3) {
+  animation-delay: 320ms;
+}
+.grid > :nth-child(4) {
+  animation-delay: 300ms;
+}
+.grid > :nth-child(5) {
+  animation-delay: 380ms;
+}
+.grid > :nth-child(6) {
+  animation-delay: 460ms;
+}
+.reveal {
+  animation: reveal 1.5s 0.3s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+.sweep {
+  animation: sweep 1.1s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.barFill {
+  transform-origin: left;
+  animation: growX 0.9s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.hour,
+.growY {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: growY 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+.slideIn {
+  animation: slideIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.dot {
+  animation: pulse 2.4s ease-in-out infinite;
+}
+.bone {
+  display: block;
+  max-width: 100%;
+  background: linear-gradient(100deg, var(--faint) 35%, var(--panel-strong) 50%, var(--faint) 65%) 0 0 / 300% 100%;
+  animation: shimmer 1.5s linear infinite;
 }
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(16px) scale(0.985);
+  }
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(-10% 100% -10% 0);
   }
   to {
-    opacity: 1;
-    transform: none;
+    clip-path: inset(-10% -2% -10% 0);
+  }
+}
+@keyframes sweep {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+@keyframes growX {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes growY {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fadeIn,
-  .barFill {
-    animation: none;
-    transition: none;
+  .root,
+  .root * {
+    animation: none !important;
+    transition: none !important;
   }
 }

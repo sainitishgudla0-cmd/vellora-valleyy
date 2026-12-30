@@ -84,7 +84,7 @@ export async function loadInsights(range: InsightRange, now = new Date()): Promi
     })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 8);
+    .slice(0, 6);
 
   return { summary: summarizeInsights(rows, earlierSet, now, range), activity, truncated: rows.length >= MAX_ROWS };
 }

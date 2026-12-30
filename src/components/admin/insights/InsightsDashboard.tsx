@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/format";
 import { INSIGHT_RANGES, compactRupees, istDateTime, istTime, shortDay, type InsightSummary, type Kpi, type Share } from "@/lib/ops/insights";
 import type { ActivityItem } from "@/lib/ops/insights-data";
 import s from "./insights.module.css";
+import { useInsightsTheme, writeTheme } from "./theme";
 
-type Theme = "light" | "dark";
-const THEME_KEY = "vv-admin-insights-theme";
 const PALETTE = ["var(--accent)", "var(--accent-2)", "var(--accent-3)", "var(--accent-4)", "var(--accent-5)"];
 const STATUS_LABEL: Record<string, string> = {
   pending_confirmation: "To confirm",
@@ -20,23 +19,8 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-// Theme lives in localStorage (falls back to the OS preference); a tiny external store keeps SSR markup stable.
-const themeListeners = new Set<() => void>();
-function subscribeTheme(cb: () => void) {
-  themeListeners.add(cb);
-  return () => themeListeners.delete(cb);
-}
-function readTheme(): Theme {
-  const saved = window.localStorage.getItem(THEME_KEY);
-  if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-function writeTheme(t: Theme) {
-  window.localStorage.setItem(THEME_KEY, t);
-  themeListeners.forEach((cb) => cb());
-}
-
 const rupees = (paise: number) => (paise >= 10_000_000 ? compactRupees(paise) : formatPrice(Math.round(paise / 100) * 100));
+const whole = (n: number) => Math.round(n).toLocaleString("en-IN");
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 export interface InsightsDashboardProps {
@@ -48,7 +32,7 @@ export interface InsightsDashboardProps {
 }
 
 export function InsightsDashboard({ summary, activity, truncated, identity, generatedAt }: InsightsDashboardProps) {
-  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "light" as Theme);
+  const theme = useInsightsTheme();
   const toggle = () => writeTheme(theme === "dark" ? "light" : "dark");
   const { kpis, daily } = summary;
   const updated = `${istTime(generatedAt)} IST`;
@@ -57,29 +41,31 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
     <div className={s.root} data-theme={theme} data-testid="admin-insights">
       <div className={s.layout}>
         <aside className={`${s.glass} ${s.sidebar}`}>
-          <div className={s.brand}>
-            <span className={s.logo}>VV</span> Velora Valley
-          </div>
-          <span className={s.navLabel}>Insights</span>
-          <span className={`${s.navItem} ${s.navActive}`} aria-current="page">
-            Overview <span className={s.dot} />
-          </span>
-          <span className={s.navLabel}>Manage</span>
-          {[
-            ["Orders", "/admin?tab=orders"],
-            ["Enquiries", "/admin?tab=enquiries"],
-            ["Products", "/admin?tab=products"],
-            ["Homepage", "/admin/homepage"],
-            ["Photos & videos", "/admin/media"],
-            ["Operations", "/admin?tab=operations"],
-          ].map(([label, href]) => (
-            <Link key={href} href={href} className={s.navItem}>
-              {label} <span aria-hidden>→</span>
-            </Link>
-          ))}
-          <div className={s.sideFoot}>
-            <div className={s.ellipsis}>{identity}</div>
-            <div className="mt-1">Times in IST</div>
+          <div className={s.sideInner}>
+            <div className={s.brand}>
+              <span className={s.logo}>VV</span> Velora Valley
+            </div>
+            <span className={s.navLabel}>Insights</span>
+            <span className={`${s.navItem} ${s.navActive}`} aria-current="page">
+              Overview <span className={s.dot} />
+            </span>
+            <span className={s.navLabel}>Manage</span>
+            {[
+              ["Orders", "/admin?tab=orders"],
+              ["Enquiries", "/admin?tab=enquiries"],
+              ["Products", "/admin?tab=products"],
+              ["Homepage", "/admin/homepage"],
+              ["Photos & videos", "/admin/media"],
+              ["Operations", "/admin?tab=operations"],
+            ].map(([label, href]) => (
+              <Link key={href} href={href} className={s.navItem}>
+                {label} <span aria-hidden>→</span>
+              </Link>
+            ))}
+            <div className={s.sideFoot}>
+              <div className="[overflow-wrap:anywhere]">{identity}</div>
+              <div className="mt-1">Times in IST</div>
+            </div>
           </div>
         </aside>
 
@@ -106,13 +92,13 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
           </div>
 
           <section className={s.kpis} aria-label="Key figures">
-            <KpiTile label={`Gross sales · ${summary.range}d`} kpi={kpis.grossSales} display={rupees(kpis.grossSales.value)}>
+            <KpiTile label={`Gross sales · ${summary.range}d`} kpi={kpis.grossSales} format={rupees}>
               <Sparkline values={daily.map((d) => d.sales)} color="var(--accent)" />
             </KpiTile>
-            <KpiTile label="Orders" kpi={kpis.orders} display={kpis.orders.value.toLocaleString("en-IN")}>
+            <KpiTile label="Orders" kpi={kpis.orders} format={whole}>
               <Sparkline values={daily.map((d) => d.orders)} color="var(--accent-3)" />
             </KpiTile>
-            <KpiTile label="Average order" kpi={kpis.averageOrder} display={rupees(kpis.averageOrder.value)}>
+            <KpiTile label="Average order" kpi={kpis.averageOrder} format={rupees}>
               <MiniBars values={daily.slice(-12).map((d) => (d.orders ? d.sales / d.orders : 0))} />
             </KpiTile>
             <RingTile label="Collected" value={kpis.collectedShare} hint="of gross sales paid" color="var(--accent-2)" />
@@ -120,7 +106,7 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
           </section>
 
           <section className={s.grid}>
-            <div className={`${s.glass} ${s.card} ${s.span2} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.wChart} ${s.fadeIn}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Sales &amp; orders</span>
                 <span className={s.legend}>
@@ -137,7 +123,7 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
               <SalesChart daily={daily} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.wSide} ${s.fadeIn}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Order pipeline</span>
                 <span className={s.pill}>{summary.range}d</span>
@@ -145,14 +131,14 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
               <Bars rows={summary.byStatus.map((r) => ({ ...r, label: STATUS_LABEL[r.label] ?? r.label }))} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.wSide} ${s.fadeIn}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Sales by state</span>
               </div>
               <Donut shares={summary.byState} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.wProducts} ${s.fadeIn}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Top products</span>
                 <span className={s.muted} style={{ fontSize: 11.5 }}>
@@ -162,23 +148,24 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
               <TopProducts rows={summary.topProducts} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.wActivity} ${s.fadeIn}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Recent activity</span>
                 <Link href="/admin?tab=orders" className={s.muted} style={{ fontSize: 11.5 }}>
                   View all →
                 </Link>
               </div>
-              <Activity items={activity} />
+              <Activity items={activity} today={shortDate(generatedAt)} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.span2} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.wMix} ${s.fadeIn}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Sales mix</span>
               </div>
-              <SplitBar title="Channel" shares={summary.byChannel} />
-              <div className="mt-4" />
-              <SplitBar title="Payment" shares={summary.byPayment} />
+              <div className={s.mix}>
+                <SplitBar title="Channel" shares={summary.byChannel} />
+                <SplitBar title="Payment" shares={summary.byPayment} />
+              </div>
             </div>
           </section>
 
@@ -199,6 +186,9 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
   );
 }
 
+/** Staggers an entrance animation: item `i` starts `step` ms after the one before it. */
+const delay = (i: number, step: number) => ({ animationDelay: `${250 + i * step}ms` });
+
 function Delta({ kpi }: { kpi: Kpi }) {
   if (kpi.change === null) return <span className={`${s.delta} ${s.muted}`}>no prior data</span>;
   const up = kpi.change >= 0;
@@ -209,12 +199,36 @@ function Delta({ kpi }: { kpi: Kpi }) {
   );
 }
 
-function KpiTile({ label, kpi, display, children }: { label: string; kpi: Kpi; display: string; children: React.ReactNode }) {
+/** Counts up from zero when it appears. Screen readers and reduced-motion users get the final figure straight away. */
+function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    let start = 0;
+    const step = (now: number) => {
+      start ||= now;
+      const t = Math.min(1, (now - start) / 1100);
+      setShown(t === 1 ? value : value * (1 - (1 - t) ** 4));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return (
+    <span className={s.kpiValue}>
+      <span aria-hidden>{format(shown)}</span>
+      <span className="sr-only">{format(value)}</span>
+    </span>
+  );
+}
+
+function KpiTile({ label, kpi, format, children }: { label: string; kpi: Kpi; format: (n: number) => string; children: React.ReactNode }) {
   return (
     <div className={`${s.glass} ${s.kpi} ${s.fadeIn}`}>
       <span className={s.kpiLabel}>{label}</span>
       <div className={s.kpiRow}>
-        <span className={s.kpiValue}>{display}</span>
+        <CountUp value={kpi.value} format={format} />
         {children}
       </div>
       <Delta kpi={kpi} />
@@ -229,10 +243,10 @@ function RingTile({ label, value, hint, color }: { label: string; value: number;
     <div className={`${s.glass} ${s.kpi} ${s.fadeIn}`}>
       <span className={s.kpiLabel}>{label}</span>
       <div className={s.kpiRow}>
-        <span className={s.kpiValue}>{pct(value)}</span>
+        <CountUp value={value} format={pct} />
         <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden>
           <circle cx="20" cy="20" r={r} fill="none" stroke="var(--faint)" strokeWidth="5" />
-          <circle cx="20" cy="20" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * value} ${c}`} transform="rotate(-90 20 20)" />
+          <circle cx="20" cy="20" r={r} fill="none" className={s.sweep} stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * value} ${c}`} transform="rotate(-90 20 20)" />
         </svg>
       </div>
       <span className={`${s.delta} ${s.muted}`}>{hint}</span>
@@ -247,7 +261,7 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * w},${h - 2 - (v / max) * (h - 4)}`).join(" ");
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
-      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline className={s.reveal} points={pts} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -258,7 +272,7 @@ function MiniBars({ values }: { values: number[] }) {
     <svg width="76" height="30" viewBox="0 0 76 30" aria-hidden>
       {values.map((v, i) => {
         const bh = Math.max(2, (v / max) * 28);
-        return <rect key={i} x={i * 6.4} y={30 - bh} width="4" height={bh} rx="1.5" fill="var(--accent-5)" opacity={0.5 + (0.5 * i) / values.length} />;
+        return <rect key={i} className={s.growY} style={delay(i, 35)} x={i * 6.4} y={30 - bh} width="4" height={bh} rx="1.5" fill="var(--accent-5)" opacity={0.5 + (0.5 * i) / values.length} />;
       })}
     </svg>
   );
@@ -266,8 +280,17 @@ function MiniBars({ values }: { values: number[] }) {
 
 function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 720;
-  const H = 240;
+  // Drawn at its real pixel width, so the height stays fixed and the labels stay readable at every screen size.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(560);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setW(Math.max(240, Math.round(entry.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = 270;
   const pad = { l: 44, r: 36, t: 12, b: 26 };
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
@@ -290,10 +313,10 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
     const l = smooth(sp);
     return { line: l, area: `${l} L${x(daily.length - 1)},${pad.t + ih} L${x(0)},${pad.t + ih} Z`, orders: smooth(op) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daily, maxSales, maxOrders]);
+  }, [daily, maxSales, maxOrders, W]);
 
   const ticks = [0, 0.25, 0.5, 0.75, 1];
-  const labelEvery = Math.ceil(daily.length / 8);
+  const labelEvery = Math.ceil(daily.length / Math.max(3, Math.min(8, Math.floor(iw / 58))));
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * W;
@@ -303,8 +326,8 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
   const h = hover !== null ? daily[hover] : null;
 
   return (
-    <div className={s.chartWrap}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Daily gross sales and orders" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+    <div className={s.chartWrap} ref={wrap}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} className="block" role="img" aria-label="Daily gross sales and orders" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         <defs>
           <linearGradient id="vv-sales-fill" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" />
@@ -329,9 +352,11 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
             </text>
           ) : null,
         )}
-        <path d={area} fill="url(#vv-sales-fill)" />
-        <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.2" />
-        <path d={orders} fill="none" stroke="var(--accent-3)" strokeWidth="1.6" strokeDasharray="4 4" />
+        <g className={s.reveal}>
+          <path d={area} fill="url(#vv-sales-fill)" />
+          <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.2" />
+          <path d={orders} fill="none" stroke="var(--accent-3)" strokeWidth="1.6" strokeDasharray="4 4" />
+        </g>
         {hover !== null && h && (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} stroke="var(--muted)" strokeDasharray="3 3" />
@@ -360,12 +385,12 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
 function Bars({ rows }: { rows: Share[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <div>
+    <div className={s.fill}>
       {rows.map((r, i) => (
         <div key={r.label} className={s.barRow}>
           <span className={s.ellipsis}>{r.label}</span>
           <span className={s.barTrack}>
-            <span className={s.barFill} style={{ display: "block", width: `${(r.value / max) * 100}%`, background: r.label === "Cancelled" ? "var(--down)" : PALETTE[i % PALETTE.length] }} />
+            <span className={s.barFill} style={{ ...delay(i, 60), display: "block", width: `${(r.value / max) * 100}%`, background: r.label === "Cancelled" ? "var(--down)" : PALETTE[i % PALETTE.length] }} />
           </span>
           <span className={s.num}>{r.value}</span>
         </div>
@@ -381,13 +406,13 @@ function Donut({ shares }: { shares: Share[] }) {
   const starts = shares.map((_, i) => shares.slice(0, i).reduce((a, b) => a + b.value, 0));
   if (total === 0) return <p className={s.muted} style={{ fontSize: 12.5 }}>No sales in this period.</p>;
   return (
-    <div className="flex items-center gap-4">
-      <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden className="flex-none">
+    <div className={s.donut}>
+      <svg width="136" height="136" viewBox="0 0 120 120" aria-hidden className="flex-none">
         <circle cx="60" cy="60" r={r} fill="none" stroke="var(--faint)" strokeWidth="14" />
         {shares.map((sh, i) => {
           const len = (sh.value / total) * c;
           return (
-            <circle key={sh.label} cx="60" cy="60" r={r} fill="none" stroke={PALETTE[i % PALETTE.length]} strokeWidth="14" strokeDasharray={`${Math.max(0, len - 2)} ${c}`} strokeDashoffset={-(starts[i] / total) * c} transform="rotate(-90 60 60)" />
+            <circle key={sh.label} className={s.sweep} style={delay(i, 90)} cx="60" cy="60" r={r} fill="none" stroke={PALETTE[i % PALETTE.length]} strokeWidth="14" strokeDasharray={`${Math.max(0, len - 2)} ${c}`} strokeDashoffset={-(starts[i] / total) * c} transform="rotate(-90 60 60)" />
           );
         })}
         <text x="60" y="57" textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--text)">
@@ -397,7 +422,7 @@ function Donut({ shares }: { shares: Share[] }) {
           total
         </text>
       </svg>
-      <ul className="min-w-0 flex-1 space-y-1.5 text-[12px]">
+      <ul className={s.donutLegend}>
         {shares.map((sh, i) => (
           <li key={sh.label} className="flex items-center justify-between gap-2">
             <span className={s.ellipsis}>
@@ -416,16 +441,16 @@ function TopProducts({ rows }: { rows: InsightSummary["topProducts"] }) {
   if (!rows.length) return <p className={s.muted} style={{ fontSize: 12.5 }}>No sales in this period.</p>;
   const max = Math.max(1, ...rows.map((r) => r.sales));
   return (
-    <div className={s.list}>
+    <div className={`${s.list} ${s.fill}`}>
       {rows.map((p, i) => (
-        <div key={p.name} className={s.listItem} style={{ display: "block" }}>
+        <div key={p.name} className={`${s.listItem} ${s.slideIn}`} style={{ ...delay(i, 60), display: "block" }}>
           <div className="flex justify-between gap-2">
             <span className={s.ellipsis}>{p.name}</span>
             <span className={s.num}>{rupees(p.sales)}</span>
           </div>
           <div className="mt-1.5 flex items-center gap-2">
             <span className={s.barTrack} style={{ flex: 1, height: 5 }}>
-              <span className={s.barFill} style={{ display: "block", width: `${(p.sales / max) * 100}%`, background: PALETTE[i % PALETTE.length] }} />
+              <span className={s.barFill} style={{ ...delay(i, 80), display: "block", width: `${(p.sales / max) * 100}%`, background: PALETTE[i % PALETTE.length] }} />
             </span>
             <span className={s.muted} style={{ fontSize: 10.5 }}>
               {p.quantity} sold
@@ -437,36 +462,41 @@ function TopProducts({ rows }: { rows: InsightSummary["topProducts"] }) {
   );
 }
 
-function Activity({ items }: { items: ActivityItem[] }) {
+/** "30 Dec" from "30 Dec, 15:45" (IST). */
+const shortDate = (iso: string) => istDateTime(iso).split(", ")[0];
+
+function Activity({ items, today }: { items: ActivityItem[]; today: string }) {
   if (!items.length) return <p className={s.muted} style={{ fontSize: 12.5 }}>Nothing yet.</p>;
   return (
-    <div className={s.list}>
+    <div className={`${s.list} ${s.fill}`}>
       {items.map((a, i) => {
         const initials = (a.detail || a.title).slice(0, 2).toUpperCase();
-        const when = istDateTime(a.at);
+        const when = shortDate(a.at) === today ? istTime(a.at) : shortDate(a.at);
         const body = (
           <>
             <span className={s.avatar} style={{ background: a.kind === "order" ? PALETTE[i % PALETTE.length] : "var(--muted)" }}>
               {initials}
             </span>
             <span className={s.grow}>
-              <span className={`${s.ellipsis} block font-medium`}>{a.title}</span>
-              <span className={`${s.ellipsis} block ${s.muted}`} style={{ fontSize: 11 }}>
-                {[a.detail, when].filter(Boolean).join(" · ")}
+              <span className="flex items-center justify-between gap-2">
+                <span className={`${s.ellipsis} font-medium`}>{a.title}</span>
+                {a.amount !== undefined && <span className={s.num}>{rupees(a.amount)}</span>}
               </span>
-            </span>
-            <span className="text-right">
-              {a.amount !== undefined && <span className={`${s.num} block`}>{rupees(a.amount)}</span>}
-              <span className={s.pill}>{STATUS_LABEL[a.status] ?? a.status.replace("_", " ")}</span>
+              <span className="mt-0.5 flex items-center justify-between gap-2">
+                <span className={`${s.ellipsis} ${s.muted}`} style={{ fontSize: 11 }}>
+                  {[a.detail, when].filter(Boolean).join(" · ")}
+                </span>
+                <span className={s.pill}>{STATUS_LABEL[a.status] ?? a.status.replace("_", " ")}</span>
+              </span>
             </span>
           </>
         );
         return a.kind === "order" ? (
-          <Link key={`${a.kind}-${a.id}`} href={`/admin/orders/${a.id}`} className={s.listItem}>
+          <Link key={`${a.kind}-${a.id}`} href={`/admin/orders/${a.id}`} className={`${s.listItem} ${s.slideIn}`} style={delay(i, 60)}>
             {body}
           </Link>
         ) : (
-          <Link key={`${a.kind}-${a.id}`} href="/admin?tab=enquiries" className={s.listItem}>
+          <Link key={`${a.kind}-${a.id}`} href="/admin?tab=enquiries" className={`${s.listItem} ${s.slideIn}`} style={delay(i, 60)}>
             {body}
           </Link>
         );
@@ -477,23 +507,27 @@ function Activity({ items }: { items: ActivityItem[] }) {
 
 function SplitBar({ title, shares }: { title: string; shares: Share[] }) {
   const total = shares.reduce((a, b) => a + b.value, 0);
+  const color = (i: number) => PALETTE[(i + 2) % PALETTE.length];
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between text-[12px]">
-        <span className={s.muted}>{title}</span>
-        <span className={s.legend}>
-          {shares.map((sh, i) => (
-            <span key={sh.label}>
-              <i className={s.swatch} style={{ background: PALETTE[(i + 2) % PALETTE.length] }} />
-              {sh.label} · {total ? pct(sh.value / total) : "—"}
-            </span>
-          ))}
-        </span>
-      </div>
+      <div className={`${s.muted} mb-2 text-[12px]`}>{title}</div>
       <div className="flex h-3 gap-1 overflow-hidden rounded-full" style={{ background: "var(--faint)" }}>
-        {total > 0 &&
-          shares.map((sh, i) => (sh.value > 0 ? <span key={sh.label} className={s.barFill} style={{ width: `${(sh.value / total) * 100}%`, background: PALETTE[(i + 2) % PALETTE.length] }} title={`${sh.label}: ${formatPrice(sh.value)}`} /> : null))}
+        {total > 0 && shares.map((sh, i) => (sh.value > 0 ? <span key={sh.label} className={s.barFill} style={{ width: `${(sh.value / total) * 100}%`, background: color(i) }} title={`${sh.label}: ${formatPrice(sh.value)}`} /> : null))}
       </div>
+      <ul className="mt-2.5 space-y-1.5 text-[12px]">
+        {shares.map((sh, i) => (
+          <li key={sh.label} className="flex items-center justify-between gap-2">
+            <span>
+              <i className={s.swatch} style={{ background: color(i) }} />
+              {sh.label}
+            </span>
+            <span className={s.num}>
+              <span className={`${s.muted} mr-2`}>{rupees(sh.value)}</span>
+              {total ? pct(sh.value / total) : "—"}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -503,7 +537,7 @@ function HourStrip({ hourly }: { hourly: number[] }) {
   return (
     <div className={s.hours} role="img" aria-label="Orders by hour of day, IST">
       {hourly.map((v, h) => (
-        <span key={h} className={s.hour} style={{ height: `${Math.max(8, (v / max) * 100)}%`, opacity: 0.25 + (0.75 * v) / max }} title={`${String(h).padStart(2, "0")}:00 — ${v} order${v === 1 ? "" : "s"}`} />
+        <span key={h} className={s.hour} style={{ ...delay(h, 25), height: `${Math.max(8, (v / max) * 100)}%`, opacity: 0.25 + (0.75 * v) / max }} title={`${String(h).padStart(2, "0")}:00 — ${v} order${v === 1 ? "" : "s"}`} />
       ))}
     </div>
   );
