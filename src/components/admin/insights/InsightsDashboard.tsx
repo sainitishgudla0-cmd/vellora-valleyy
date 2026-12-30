@@ -1,69 +1,128 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { formatPrice } from "@/lib/format";
-import { INSIGHT_RANGES, compactRupees, istDateTime, istTime, shortDay, type InsightSummary, type Kpi, type Share } from "@/lib/ops/insights";
+import { INSIGHT_RANGES, compactRupees, istDateTime, istTime, shortDay, type CustomerRow, type DayPoint, type InsightFrame, type InsightSummary, type InsightTotals, type Kpi, type Share } from "@/lib/ops/insights";
 import type { ActivityItem } from "@/lib/ops/insights-data";
+import { CustomersView } from "./CustomersView";
+import { RevenueView } from "./RevenueView";
+import { Timeline } from "./Timeline";
+import { curveY, smoothPath } from "./curve";
+import { RollingNumber, useEase, useTween } from "./motion";
+import { PALETTE, STATUS_LABEL, initials, pct, rupees } from "./shared";
 import s from "./insights.module.css";
 
-type Theme = "light" | "dark";
+type Look = "light" | "dark" | "light-mono" | "dark-mono";
+const LOOKS: readonly string[] = ["light", "dark", "light-mono", "dark-mono"];
 const THEME_KEY = "vv-admin-insights-theme";
-const PALETTE = ["var(--accent)", "var(--accent-2)", "var(--accent-3)", "var(--accent-4)", "var(--accent-5)"];
-const STATUS_LABEL: Record<string, string> = {
-  pending_confirmation: "To confirm",
-  awaiting_payment: "Awaiting payment",
-  confirmed: "Confirmed",
-  paid: "Paid",
-  dispatched: "Dispatched",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-};
+/** While the page is live and visible it asks the server for fresh numbers this often. */
+const REFRESH_MS = 60_000;
 
-// Theme lives in localStorage (falls back to the OS preference); a tiny external store keeps SSR markup stable.
+const VIEWS = [
+  ["overview", "Overview"],
+  ["customers", "Customers"],
+  ["revenue", "Revenue"],
+] as const;
+type View = (typeof VIEWS)[number][0];
+
+// The look lives in localStorage (falls back to the OS preference); a tiny external store keeps SSR markup stable.
 const themeListeners = new Set<() => void>();
 function subscribeTheme(cb: () => void) {
   themeListeners.add(cb);
   return () => themeListeners.delete(cb);
 }
-function readTheme(): Theme {
+function readLook(): Look {
   const saved = window.localStorage.getItem(THEME_KEY);
-  if (saved === "light" || saved === "dark") return saved;
+  if (saved && LOOKS.includes(saved)) return saved as Look;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
-function writeTheme(t: Theme) {
+function writeLook(t: Look) {
   window.localStorage.setItem(THEME_KEY, t);
   themeListeners.forEach((cb) => cb());
 }
 
-const rupees = (paise: number) => (paise >= 10_000_000 ? compactRupees(paise) : formatPrice(Math.round(paise / 100) * 100));
-const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+/** Switches the look; where the browser supports it, the new one spreads in a circle from the pressed button. */
+function spreadLook(next: Look, from: HTMLElement) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || typeof document.startViewTransition !== "function") return writeLook(next);
+  const r = from.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  const transition = document.startViewTransition(() => flushSync(() => writeLook(next)));
+  transition.ready
+    .then(() =>
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+      ),
+    )
+    .catch(() => {}); // skipped (for example the tab was hidden): the new look is already applied
+}
 
 export interface InsightsDashboardProps {
   summary: InsightSummary;
+  timeline: InsightFrame[];
+  customers: CustomerRow[];
   activity: ActivityItem[];
   truncated: boolean;
   identity: string;
   generatedAt: string;
 }
 
-export function InsightsDashboard({ summary, activity, truncated, identity, generatedAt }: InsightsDashboardProps) {
-  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "light" as Theme);
-  const toggle = () => writeTheme(theme === "dark" ? "light" : "dark");
-  const { kpis, daily } = summary;
-  const updated = `${istTime(generatedAt)} IST`;
+export function InsightsDashboard({ summary, timeline, customers, activity, truncated, identity, generatedAt }: InsightsDashboardProps) {
+  const look = useSyncExternalStore(subscribeTheme, readLook, () => "light" as Look);
+  const dark = look.startsWith("dark");
+  const mono = look.endsWith("mono");
+  const ease = useEase();
+  const router = useRouter();
+  const [view, setView] = useState<View>("overview");
+  // null = live; otherwise the last day included. A day outside the chosen range falls back to live.
+  const [asOf, setAsOf] = useState<string | null>(null);
+
+  const last = summary.daily.length - 1;
+  const found = asOf === null ? -1 : summary.daily.findIndex((d) => d.day === asOf);
+  const index = found === -1 ? last : found;
+  const live = index === last;
+  const frame = timeline[index];
+  const totals: InsightTotals = live || !frame ? summary : frame;
+  const daily = summary.daily.slice(0, index + 1);
+  const items: ActivityItem[] =
+    live || !frame ? activity : frame.recent.map((o) => ({ kind: "order", id: o.id, title: `Order ${o.number}`, detail: [o.name, o.city].filter(Boolean).join(" · "), status: o.status, amount: o.total, at: o.at }));
+  const { kpis } = totals;
+
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [live, router]);
+
+  const viewButtons = (group: string) =>
+    VIEWS.map(([id, label]) => (
+      <button key={id} type="button" className={`${s.navItem} ${view === id ? s.navOn : ""}`} aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>
+        {view === id && <motion.span layoutId={`vv-nav-${group}`} className={s.navPill} transition={ease(0, 0.4)} />}
+        <span className="relative">{label}</span>
+        {view === id && <span className={`${s.dot} relative`} />}
+      </button>
+    ));
 
   return (
-    <div className={s.root} data-theme={theme} data-testid="admin-insights">
+    <div className={s.root} data-theme={dark ? "dark" : "light"} data-tone={mono ? "mono" : "glass"} data-testid="admin-insights">
+      {/* the default cross-fade would hide the circular spread */}
+      <style>{"::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}"}</style>
       <div className={s.layout}>
         <aside className={`${s.glass} ${s.sidebar}`}>
           <div className={s.brand}>
             <span className={s.logo}>VV</span> Velora Valley
           </div>
           <span className={s.navLabel}>Insights</span>
-          <span className={`${s.navItem} ${s.navActive}`} aria-current="page">
-            Overview <span className={s.dot} />
-          </span>
+          {viewButtons("side")}
           <span className={s.navLabel}>Manage</span>
           {[
             ["Orders", "/admin?tab=orders"],
@@ -86,41 +145,53 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
         <main className={s.main}>
           <div className={`${s.glass} ${s.topbar}`}>
             <span className={s.crumbs}>
-              <Link href="/admin">Admin</Link> / <strong>Insights</strong>
+              <Link href="/admin">Admin</Link> / <strong>{VIEWS.find(([id]) => id === view)?.[1]}</strong>
             </span>
             <div className={s.controls}>
               <nav className={s.segment} aria-label="Date range">
                 {INSIGHT_RANGES.map((r) => (
-                  <Link key={r} href={`/admin/insights?range=${r}`} aria-current={r === summary.range ? "page" : undefined}>
-                    {r} days
+                  <Link key={r} href={`/admin/insights?range=${r}`} scroll={false} aria-current={r === summary.range ? "page" : undefined}>
+                    {r === summary.range && <motion.span layoutId="vv-range" className={s.segmentOn} transition={ease(0, 0.4)} />}
+                    <span className="relative">{r} days</span>
                   </Link>
                 ))}
               </nav>
-              <span className={`${s.chip} ${s.hideSm}`}>
-                <span className={s.dot} /> Updated {updated}
+              <span className={`${s.chip} ${live || view === "customers" ? "" : s.chipPast}`} role="status">
+                <span className={live || view === "customers" ? s.dot : s.dotPast} />
+                {live || view === "customers" ? `Updated ${istTime(generatedAt)} IST` : `Viewing ${shortDay(summary.daily[index].day)}`}
               </span>
-              <button type="button" className={s.iconBtn} onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
-                {theme === "dark" ? "☀" : "☾"}
+              <button type="button" className={s.iconBtn} onClick={(e) => spreadLook(`${dark ? "dark" : "light"}${mono ? "" : "-mono"}` as Look, e.currentTarget)} aria-label={mono ? "Use the colourful style" : "Use the plain style"}>
+                ◐
+              </button>
+              <button type="button" className={s.iconBtn} onClick={(e) => spreadLook(`${dark ? "light" : "dark"}${mono ? "-mono" : ""}` as Look, e.currentTarget)} aria-label={`Switch to ${dark ? "light" : "dark"} theme`}>
+                {dark ? "☀" : "☾"}
               </button>
             </div>
           </div>
+          <div className={`${s.glass} ${s.viewTabs}`}>{viewButtons("tabs")}</div>
 
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={view} className={s.view} initial={{ opacity: 0, x: 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -36 }} transition={ease(0, 0.28)}>
+              {view === "customers" && <CustomersView customers={customers} summary={summary} />}
+              {view === "revenue" && <RevenueView daily={daily} totals={totals} />}
+              {view === "overview" && (
+                <>
           <section className={s.kpis} aria-label="Key figures">
-            <KpiTile label={`Gross sales · ${summary.range}d`} kpi={kpis.grossSales} display={rupees(kpis.grossSales.value)}>
+            <KpiTile i={0} label={`Gross sales · ${daily.length}d`} kpi={kpis.grossSales} format={rupees}>
               <Sparkline values={daily.map((d) => d.sales)} color="var(--accent)" />
             </KpiTile>
-            <KpiTile label="Orders" kpi={kpis.orders} display={kpis.orders.value.toLocaleString("en-IN")}>
+            <KpiTile i={1} label="Orders" kpi={kpis.orders} format={(n) => Math.round(n).toLocaleString("en-IN")}>
               <Sparkline values={daily.map((d) => d.orders)} color="var(--accent-3)" />
             </KpiTile>
-            <KpiTile label="Average order" kpi={kpis.averageOrder} display={rupees(kpis.averageOrder.value)}>
+            <KpiTile i={2} label="Average order" kpi={kpis.averageOrder} format={rupees}>
               <MiniBars values={daily.slice(-12).map((d) => (d.orders ? d.sales / d.orders : 0))} />
             </KpiTile>
-            <RingTile label="Collected" value={kpis.collectedShare} hint="of gross sales paid" color="var(--accent-2)" />
-            <RingTile label="Returning customers" value={kpis.returningShare} hint={`${kpis.customers.toLocaleString("en-IN")} customers`} color="var(--accent-4)" />
+            <RingTile i={3} label="Collected" value={kpis.collectedShare} hint="of gross sales paid" color="var(--accent-2)" />
+            <RingTile i={4} label="Returning customers" value={kpis.returningShare} hint={`${kpis.customers.toLocaleString("en-IN")} customers`} color="var(--accent-4)" />
           </section>
 
           <section className={s.grid}>
-            <div className={`${s.glass} ${s.card} ${s.span2} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.span2}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Sales &amp; orders</span>
                 <span className={s.legend}>
@@ -134,63 +205,70 @@ export function InsightsDashboard({ summary, activity, truncated, identity, gene
                   </span>
                 </span>
               </div>
-              <SalesChart daily={daily} />
+              <SalesChart daily={summary.daily} index={index} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Order pipeline</span>
-                <span className={s.pill}>{summary.range}d</span>
+                <span className={s.pill}>{daily.length}d</span>
               </div>
-              <Bars rows={summary.byStatus.map((r) => ({ ...r, label: STATUS_LABEL[r.label] ?? r.label }))} />
+              <Bars rows={totals.byStatus.map((r) => ({ ...r, label: STATUS_LABEL[r.label] ?? r.label }))} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Sales by state</span>
               </div>
-              <Donut shares={summary.byState} />
+              <Donut shares={totals.byState} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Top products</span>
                 <span className={s.muted} style={{ fontSize: 11.5 }}>
                   by sales
                 </span>
               </div>
-              <TopProducts rows={summary.topProducts} />
+              <TopProducts rows={totals.topProducts} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Recent activity</span>
                 <Link href="/admin?tab=orders" className={s.muted} style={{ fontSize: 11.5 }}>
                   View all →
                 </Link>
               </div>
-              <Activity items={activity} />
+              <Activity items={items} />
             </div>
 
-            <div className={`${s.glass} ${s.card} ${s.span2} ${s.fadeIn}`}>
+            <div className={`${s.glass} ${s.card} ${s.span2}`}>
               <div className={s.cardHead}>
                 <span className={s.cardTitle}>Sales mix</span>
               </div>
-              <SplitBar title="Channel" shares={summary.byChannel} />
+              <SplitBar title="Channel" shares={totals.byChannel} />
               <div className="mt-4" />
-              <SplitBar title="Payment" shares={summary.byPayment} />
+              <SplitBar title="Payment" shares={totals.byPayment} />
+              <div className={`${s.hourNote} mb-2 mt-5`}>Orders by hour of the day</div>
+              <HourStrip hourly={totals.hourly} />
+              <div className={`${s.hourNote} mt-1 flex justify-between`}>
+                <span>00:00</span>
+                <span>12:00</span>
+                <span>23:00</span>
+              </div>
             </div>
           </section>
 
-          <div className={`${s.glass} ${s.strip}`}>
-            <span className={s.chip}>Orders by hour</span>
-            <HourStrip hourly={summary.hourly} />
-            <span className={s.chip}>
-              {shortDay(summary.from)} – {shortDay(summary.to)}
-            </span>
-          </div>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+          {view !== "customers" && <Timeline daily={summary.daily} index={index} onChange={(i) => setAsOf(i >= last ? null : summary.daily[i].day)} />}
           <p className={s.note}>
             Gross sales = orders not cancelled and not test-mode payments. Collected = the part already paid. Test orders (SMOKE TEST) are excluded.
+            {!live && view !== "customers" && " Earlier days count the orders placed up to that day, with the status they have now."}
             {truncated && " Showing the most recent 20,000 orders only."}
           </p>
         </main>
@@ -209,63 +287,73 @@ function Delta({ kpi }: { kpi: Kpi }) {
   );
 }
 
-function KpiTile({ label, kpi, display, children }: { label: string; kpi: Kpi; display: string; children: React.ReactNode }) {
+function KpiTile({ i, label, kpi, format, children }: { i: number; label: string; kpi: Kpi; format: (n: number) => string; children: React.ReactNode }) {
+  const ease = useEase();
   return (
-    <div className={`${s.glass} ${s.kpi} ${s.fadeIn}`}>
+    <motion.div className={`${s.glass} ${s.kpi}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={ease(i * 0.06, 0.5)}>
       <span className={s.kpiLabel}>{label}</span>
       <div className={s.kpiRow}>
-        <span className={s.kpiValue}>{display}</span>
+        <span className={s.kpiValue}>
+          <RollingNumber value={kpi.value} format={format} delay={i * 60} />
+        </span>
         {children}
       </div>
       <Delta kpi={kpi} />
-    </div>
+    </motion.div>
   );
 }
 
-function RingTile({ label, value, hint, color }: { label: string; value: number; hint: string; color: string }) {
+function RingTile({ i, label, value, hint, color }: { i: number; label: string; value: number; hint: string; color: string }) {
+  const ease = useEase();
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
-    <div className={`${s.glass} ${s.kpi} ${s.fadeIn}`}>
+    <motion.div className={`${s.glass} ${s.kpi}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={ease(i * 0.06, 0.5)}>
       <span className={s.kpiLabel}>{label}</span>
       <div className={s.kpiRow}>
-        <span className={s.kpiValue}>{pct(value)}</span>
+        <span className={s.kpiValue}>
+          <RollingNumber value={value} format={pct} delay={i * 60} />
+        </span>
         <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden>
           <circle cx="20" cy="20" r={r} fill="none" stroke="var(--faint)" strokeWidth="5" />
-          <circle cx="20" cy="20" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * value} ${c}`} transform="rotate(-90 20 20)" />
+          <motion.circle cx="20" cy="20" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - value), opacity: value > 0 ? 1 : 0 }} transition={ease(0.2 + i * 0.06, 1.1)} transform="rotate(-90 20 20)" />
         </svg>
       </div>
       <span className={`${s.delta} ${s.muted}`}>{hint}</span>
-    </div>
+    </motion.div>
   );
 }
 
 function Sparkline({ values, color }: { values: number[]; color: string }) {
+  const ease = useEase();
   const w = 76;
   const h = 30;
   const max = Math.max(1, ...values);
-  const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * w},${h - 2 - (v / max) * (h - 4)}`).join(" ");
+  const pts = values.map((v, i) => `${i ? "L" : "M"}${(i / Math.max(1, values.length - 1)) * w},${h - 2 - (v / max) * (h - 4)}`).join(" ");
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
-      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+      <motion.path d={pts} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={ease(0.3, 1.2)} />
     </svg>
   );
 }
 
 function MiniBars({ values }: { values: number[] }) {
+  const ease = useEase();
   const max = Math.max(1, ...values);
   return (
     <svg width="76" height="30" viewBox="0 0 76 30" aria-hidden>
       {values.map((v, i) => {
         const bh = Math.max(2, (v / max) * 28);
-        return <rect key={i} x={i * 6.4} y={30 - bh} width="4" height={bh} rx="1.5" fill="var(--accent-5)" opacity={0.5 + (0.5 * i) / values.length} />;
+        return <motion.rect key={i} x={i * 6.4} width="4" rx="1.5" fill="var(--accent-5)" opacity={0.5 + (0.5 * i) / values.length} initial={{ height: 0, y: 30 }} animate={{ height: bh, y: 30 - bh }} transition={ease(0.3 + i * 0.03, 0.5)} />;
       })}
     </svg>
   );
 }
 
-function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
+/** Daily sales and orders. The lines are drawn up to `index`; the playhead and its label ride along the tip. */
+function SalesChart({ daily, index }: { daily: DayPoint[]; index: number }) {
   const [hover, setHover] = useState<number | null>(null);
+  const tip = useTween(index, 1300, 150);
   const W = 720;
   const H = 240;
   const pad = { l: 44, r: 36, t: 12, b: 26 };
@@ -274,21 +362,12 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
   const maxSales = Math.max(100, ...daily.map((d) => d.sales));
   const maxOrders = Math.max(1, ...daily.map((d) => d.orders));
   const x = (i: number) => pad.l + (daily.length <= 1 ? iw / 2 : (i / (daily.length - 1)) * iw);
-  const ys = (v: number) => pad.t + ih - (v / maxSales) * ih;
-  const yo = (v: number) => pad.t + ih - (v / maxOrders) * ih;
 
-  const { area, line, orders } = useMemo(() => {
-    const smooth = (pts: [number, number][]) =>
-      pts.reduce((acc, [px, py], i) => {
-        if (i === 0) return `M${px},${py}`;
-        const [qx, qy] = pts[i - 1];
-        const cx = (qx + px) / 2;
-        return `${acc} C${cx},${qy} ${cx},${py} ${px},${py}`;
-      }, "");
-    const sp = daily.map((d, i) => [x(i), ys(d.sales)] as [number, number]);
-    const op = daily.map((d, i) => [x(i), yo(d.orders)] as [number, number]);
-    const l = smooth(sp);
-    return { line: l, area: `${l} L${x(daily.length - 1)},${pad.t + ih} L${x(0)},${pad.t + ih} Z`, orders: smooth(op) };
+  const { area, line, orders, sp, op } = useMemo(() => {
+    const sp = daily.map((d, i) => [x(i), pad.t + ih - (d.sales / maxSales) * ih] as [number, number]);
+    const op = daily.map((d, i) => [x(i), pad.t + ih - (d.orders / maxOrders) * ih] as [number, number]);
+    const l = smoothPath(sp);
+    return { sp, op, line: l, area: `${l} L${x(daily.length - 1)},${pad.t + ih} L${x(0)},${pad.t + ih} Z`, orders: smoothPath(op) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [daily, maxSales, maxOrders]);
 
@@ -298,9 +377,13 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * W;
     const i = Math.round(((px - pad.l) / iw) * (daily.length - 1));
-    setHover(Math.min(daily.length - 1, Math.max(0, i)));
+    setHover(Math.min(index, Math.max(0, i)));
   };
-  const h = hover !== null ? daily[hover] : null;
+  // a shorter range can arrive while the tip is still further right
+  const drawn = Math.min(tip, daily.length - 1);
+  const at = hover === null ? drawn : Math.min(hover, daily.length - 1);
+  const h = daily[Math.round(at)];
+  const px = x(at);
 
   return (
     <div className={s.chartWrap}>
@@ -310,6 +393,9 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
             <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" />
             <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
           </linearGradient>
+          <clipPath id="vv-drawn">
+            <rect x="0" y="0" width={x(drawn)} height={H} />
+          </clipPath>
         </defs>
         {ticks.map((t) => (
           <g key={t}>
@@ -329,19 +415,17 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
             </text>
           ) : null,
         )}
-        <path d={area} fill="url(#vv-sales-fill)" />
-        <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.2" />
-        <path d={orders} fill="none" stroke="var(--accent-3)" strokeWidth="1.6" strokeDasharray="4 4" />
-        {hover !== null && h && (
-          <g>
-            <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} stroke="var(--muted)" strokeDasharray="3 3" />
-            <circle cx={x(hover)} cy={ys(h.sales)} r="4.5" fill="var(--accent)" stroke="var(--panel-strong)" strokeWidth="2" />
-            <circle cx={x(hover)} cy={yo(h.orders)} r="3.5" fill="var(--accent-3)" />
-          </g>
-        )}
+        <g clipPath="url(#vv-drawn)">
+          <path d={area} fill="url(#vv-sales-fill)" />
+          <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.2" />
+          <path d={orders} fill="none" stroke="var(--accent-3)" strokeWidth="1.6" strokeDasharray="4 4" />
+        </g>
+        <line x1={px} x2={px} y1={pad.t} y2={pad.t + ih} stroke="var(--muted)" strokeDasharray={hover === null ? undefined : "3 3"} />
+        <circle cx={px} cy={curveY(sp, at)} r="4.5" fill="var(--accent)" stroke="var(--panel-strong)" strokeWidth="2" />
+        <circle cx={px} cy={curveY(op, at)} r="3.5" fill="var(--accent-3)" />
       </svg>
-      {hover !== null && h && (
-        <div className={s.tooltip} style={{ left: `clamp(0px, calc(${(x(hover) / W) * 100}% + 12px), calc(100% - 150px))` }}>
+      {h && (
+        <div className={s.tooltip} style={{ left: `${(px / W) * 100}%`, transform: `translateX(${at > (daily.length - 1) * 0.6 ? "calc(-100% - 12px)" : "12px"})` }}>
           <div className={s.muted}>{shortDay(h.day)}</div>
           <div>
             <i className={s.swatch} style={{ background: "var(--accent)" }} />
@@ -358,6 +442,7 @@ function SalesChart({ daily }: { daily: InsightSummary["daily"] }) {
 }
 
 function Bars({ rows }: { rows: Share[] }) {
+  const ease = useEase();
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <div>
@@ -365,9 +450,11 @@ function Bars({ rows }: { rows: Share[] }) {
         <div key={r.label} className={s.barRow}>
           <span className={s.ellipsis}>{r.label}</span>
           <span className={s.barTrack}>
-            <span className={s.barFill} style={{ display: "block", width: `${(r.value / max) * 100}%`, background: r.label === "Cancelled" ? "var(--down)" : PALETTE[i % PALETTE.length] }} />
+            <motion.span className={`${s.barFill} block`} style={{ background: r.label === "Cancelled" ? "var(--down)" : PALETTE[i % PALETTE.length] }} initial={{ width: "0%" }} animate={{ width: `${(r.value / max) * 100}%` }} transition={ease(0.25 + i * 0.05)} />
           </span>
-          <span className={s.num}>{r.value}</span>
+          <span className={s.num}>
+            <RollingNumber value={r.value} format={(n) => String(Math.round(n))} />
+          </span>
         </div>
       ))}
     </div>
@@ -375,6 +462,7 @@ function Bars({ rows }: { rows: Share[] }) {
 }
 
 function Donut({ shares }: { shares: Share[] }) {
+  const ease = useEase();
   const total = shares.reduce((a, b) => a + b.value, 0);
   const r = 46;
   const c = 2 * Math.PI * r;
@@ -385,97 +473,97 @@ function Donut({ shares }: { shares: Share[] }) {
       <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden className="flex-none">
         <circle cx="60" cy="60" r={r} fill="none" stroke="var(--faint)" strokeWidth="14" />
         {shares.map((sh, i) => {
-          const len = (sh.value / total) * c;
+          const len = Math.max(0.01, (sh.value / total) * c - 2);
           return (
-            <circle key={sh.label} cx="60" cy="60" r={r} fill="none" stroke={PALETTE[i % PALETTE.length]} strokeWidth="14" strokeDasharray={`${Math.max(0, len - 2)} ${c}`} strokeDashoffset={-(starts[i] / total) * c} transform="rotate(-90 60 60)" />
+            <motion.circle key={i} cx="60" cy="60" r={r} fill="none" stroke={PALETTE[i % PALETTE.length]} strokeWidth="14" initial={{ strokeDasharray: `0.01px ${c}px`, strokeDashoffset: 0 }} animate={{ strokeDasharray: `${len}px ${c}px`, strokeDashoffset: -(starts[i] / total) * c }} transition={ease(0.35, 1.2)} transform="rotate(-90 60 60)" />
           );
         })}
-        <text x="60" y="57" textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--text)">
-          {compactRupees(total)}
-        </text>
-        <text x="60" y="72" textAnchor="middle" fontSize="9" fill="var(--muted)">
+        <foreignObject x="20" y="44" width="80" height="20">
+          <div className={s.donutTotal}>
+            <RollingNumber value={total} format={compactRupees} />
+          </div>
+        </foreignObject>
+        <text x="60" y="74" textAnchor="middle" fontSize="9" fill="var(--muted)">
           total
         </text>
       </svg>
       <ul className="min-w-0 flex-1 space-y-1.5 text-[12px]">
-        {shares.map((sh, i) => (
-          <li key={sh.label} className="flex items-center justify-between gap-2">
-            <span className={s.ellipsis}>
-              <i className={s.swatch} style={{ background: PALETTE[i % PALETTE.length] }} />
-              {sh.label}
-            </span>
-            <span className={s.num}>{pct(sh.value / total)}</span>
-          </li>
-        ))}
+        <AnimatePresence initial={false} mode="popLayout">
+          {shares.map((sh, i) => (
+            <motion.li key={sh.label} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={ease(0, 0.35)} className="flex items-center justify-between gap-2">
+              <span className={s.ellipsis}>
+                <i className={s.swatch} style={{ background: PALETTE[i % PALETTE.length] }} />
+                {sh.label}
+              </span>
+              <span className={s.num}>{pct(sh.value / total)}</span>
+            </motion.li>
+          ))}
+        </AnimatePresence>
       </ul>
     </div>
   );
 }
 
-function TopProducts({ rows }: { rows: InsightSummary["topProducts"] }) {
+function TopProducts({ rows }: { rows: InsightTotals["topProducts"] }) {
+  const ease = useEase();
   if (!rows.length) return <p className={s.muted} style={{ fontSize: 12.5 }}>No sales in this period.</p>;
   const max = Math.max(1, ...rows.map((r) => r.sales));
   return (
     <div className={s.list}>
-      {rows.map((p, i) => (
-        <div key={p.name} className={s.listItem} style={{ display: "block" }}>
-          <div className="flex justify-between gap-2">
-            <span className={s.ellipsis}>{p.name}</span>
-            <span className={s.num}>{rupees(p.sales)}</span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className={s.barTrack} style={{ flex: 1, height: 5 }}>
-              <span className={s.barFill} style={{ display: "block", width: `${(p.sales / max) * 100}%`, background: PALETTE[i % PALETTE.length] }} />
-            </span>
-            <span className={s.muted} style={{ fontSize: 10.5 }}>
-              {p.quantity} sold
-            </span>
-          </div>
-        </div>
-      ))}
+      <AnimatePresence initial={false} mode="popLayout">
+        {rows.map((p, i) => (
+          <motion.div key={p.name} layout="position" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={ease(0, 0.4)} className={s.listItem} style={{ display: "block" }}>
+            <div className="flex justify-between gap-2">
+              <span className={s.ellipsis}>{p.name}</span>
+              <span className={s.num}>{rupees(p.sales)}</span>
+            </div>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className={s.barTrack} style={{ flex: 1, height: 5 }}>
+                <motion.span className={`${s.barFill} block`} style={{ background: PALETTE[i % PALETTE.length] }} initial={{ width: "0%" }} animate={{ width: `${(p.sales / max) * 100}%` }} transition={ease(0.3 + i * 0.07)} />
+              </span>
+              <span className={s.muted} style={{ fontSize: 10.5 }}>
+                {p.quantity} sold
+              </span>
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }
 
 function Activity({ items }: { items: ActivityItem[] }) {
+  const ease = useEase();
   if (!items.length) return <p className={s.muted} style={{ fontSize: 12.5 }}>Nothing yet.</p>;
   return (
     <div className={s.list}>
-      {items.map((a, i) => {
-        const initials = (a.detail || a.title).slice(0, 2).toUpperCase();
-        const when = istDateTime(a.at);
-        const body = (
-          <>
-            <span className={s.avatar} style={{ background: a.kind === "order" ? PALETTE[i % PALETTE.length] : "var(--muted)" }}>
-              {initials}
-            </span>
-            <span className={s.grow}>
-              <span className={`${s.ellipsis} block font-medium`}>{a.title}</span>
-              <span className={`${s.ellipsis} block ${s.muted}`} style={{ fontSize: 11 }}>
-                {[a.detail, when].filter(Boolean).join(" · ")}
+      <AnimatePresence mode="popLayout">
+        {items.map((a, i) => (
+          <motion.div key={`${a.kind}-${a.id}`} layout="position" initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40 }} transition={ease(i * 0.05, 0.45)}>
+            <Link href={a.kind === "order" ? `/admin/orders/${a.id}` : "/admin?tab=enquiries"} className={s.listItem}>
+              <span className={s.avatar} style={{ background: a.kind === "order" ? PALETTE[a.id.charCodeAt(a.id.length - 1) % PALETTE.length] : "var(--muted)" }}>
+                {initials(a.detail || a.title).slice(0, 1)}
               </span>
-            </span>
-            <span className="text-right">
-              {a.amount !== undefined && <span className={`${s.num} block`}>{rupees(a.amount)}</span>}
-              <span className={s.pill}>{STATUS_LABEL[a.status] ?? a.status.replace("_", " ")}</span>
-            </span>
-          </>
-        );
-        return a.kind === "order" ? (
-          <Link key={`${a.kind}-${a.id}`} href={`/admin/orders/${a.id}`} className={s.listItem}>
-            {body}
-          </Link>
-        ) : (
-          <Link key={`${a.kind}-${a.id}`} href="/admin?tab=enquiries" className={s.listItem}>
-            {body}
-          </Link>
-        );
-      })}
+              <span className={s.grow}>
+                <span className={`${s.ellipsis} block font-medium`}>{a.title}</span>
+                <span className={`${s.ellipsis} block ${s.muted}`} style={{ fontSize: 11 }}>
+                  {[a.detail, istDateTime(a.at)].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <span className="text-right">
+                {a.amount !== undefined && <span className={`${s.num} block`}>{rupees(a.amount)}</span>}
+                <span className={s.pill}>{STATUS_LABEL[a.status] ?? a.status.replace("_", " ")}</span>
+              </span>
+            </Link>
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }
 
 function SplitBar({ title, shares }: { title: string; shares: Share[] }) {
+  const ease = useEase();
   const total = shares.reduce((a, b) => a + b.value, 0);
   return (
     <div>
@@ -491,19 +579,21 @@ function SplitBar({ title, shares }: { title: string; shares: Share[] }) {
         </span>
       </div>
       <div className="flex h-3 gap-1 overflow-hidden rounded-full" style={{ background: "var(--faint)" }}>
-        {total > 0 &&
-          shares.map((sh, i) => (sh.value > 0 ? <span key={sh.label} className={s.barFill} style={{ width: `${(sh.value / total) * 100}%`, background: PALETTE[(i + 2) % PALETTE.length] }} title={`${sh.label}: ${formatPrice(sh.value)}`} /> : null))}
+        {shares.map((sh, i) => (
+          <motion.span key={sh.label} className={s.barFill} style={{ background: PALETTE[(i + 2) % PALETTE.length] }} initial={{ width: "0%" }} animate={{ width: `${total ? (sh.value / total) * 100 : 0}%` }} transition={ease(0.3 + i * 0.1)} title={`${sh.label}: ${formatPrice(sh.value)}`} />
+        ))}
       </div>
     </div>
   );
 }
 
 function HourStrip({ hourly }: { hourly: number[] }) {
+  const ease = useEase();
   const max = Math.max(1, ...hourly);
   return (
     <div className={s.hours} role="img" aria-label="Orders by hour of day, IST">
       {hourly.map((v, h) => (
-        <span key={h} className={s.hour} style={{ height: `${Math.max(8, (v / max) * 100)}%`, opacity: 0.25 + (0.75 * v) / max }} title={`${String(h).padStart(2, "0")}:00 — ${v} order${v === 1 ? "" : "s"}`} />
+        <motion.span key={h} className={s.hour} style={{ opacity: 0.25 + (0.75 * v) / max }} initial={{ height: "0%" }} animate={{ height: `${Math.max(8, (v / max) * 100)}%` }} transition={ease(0.4 + h * 0.02, 0.5)} title={`${String(h).padStart(2, "0")}:00 — ${v} order${v === 1 ? "" : "s"}`} />
       ))}
     </div>
   );

@@ -33,6 +33,8 @@ export default async function AdminInsightsPage({ searchParams }: { searchParams
     <div className="mx-auto w-full max-w-[1480px] px-3 py-6 sm:px-5">
       <InsightsDashboard
         summary={view.summary}
+        timeline={view.timeline}
+        customers={view.customers}
         activity={view.activity}
         truncated={view.truncated}
         identity={admin.legacy ? "Shared password" : `${admin.label} · ${admin.role}`}

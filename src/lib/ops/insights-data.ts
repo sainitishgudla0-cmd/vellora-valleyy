@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { TEST_ENQUIRY_WHERE, TEST_ORDER_WHERE } from "@/lib/test-data";
-import { periodBounds, summarizeInsights, type InsightRange, type InsightSummary } from "./insights";
+import { buildTimeline, firstName, periodBounds, summarizeCustomers, summarizeInsights, type CustomerRow, type InsightFrame, type InsightRange, type InsightSummary } from "./insights";
 
 /** Hard cap on rows read for one dashboard view (two periods of at most 90 days). */
 const MAX_ROWS = 20_000;
@@ -18,6 +18,8 @@ export interface ActivityItem {
 
 export interface InsightsView {
   summary: InsightSummary;
+  timeline: InsightFrame[];
+  customers: CustomerRow[];
   activity: ActivityItem[];
   truncated: boolean;
 }
@@ -63,7 +65,6 @@ export async function loadInsights(range: InsightRange, now = new Date()): Promi
     : [];
   const earlierSet = new Set(earlier.map((o) => o.email.trim().toLowerCase()));
 
-  const firstName = (n: string) => n.trim().split(/\s+/)[0] ?? "";
   const activity: ActivityItem[] = [
     ...recentOrders.map((o) => ({
       kind: "order" as const,
@@ -86,5 +87,11 @@ export async function loadInsights(range: InsightRange, now = new Date()): Promi
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 8);
 
-  return { summary: summarizeInsights(rows, earlierSet, now, range), activity, truncated: rows.length >= MAX_ROWS };
+  return {
+    summary: summarizeInsights(rows, earlierSet, now, range),
+    timeline: buildTimeline(rows, earlierSet, now, range),
+    customers: summarizeCustomers(rows, earlierSet, now, range),
+    activity,
+    truncated: rows.length >= MAX_ROWS,
+  };
 }

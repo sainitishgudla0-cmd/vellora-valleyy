@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compactRupees, countsAsSale, istDateTime, istTime, shortDay, istDay, istDayStart, istHour, parseRange, periodBounds, summarizeInsights, type InsightOrderRow } from "@/lib/ops/insights";
+import { buildTimeline, compactRupees, groupDaily, summarizeCustomers, countsAsSale, istDateTime, istTime, shortDay, istDay, istDayStart, istHour, parseRange, periodBounds, summarizeInsights, type InsightOrderRow } from "@/lib/ops/insights";
+import { curveY, smoothPath } from "@/components/admin/insights/curve";
 
 // 2026-12-19 12:00 IST
 const NOW = new Date("2026-12-19T06:30:00Z");
@@ -133,5 +134,84 @@ describe("display helpers (identical on server and client)", () => {
     expect(shortDay("2026-12-05")).toBe("5 Dec");
     expect(istTime("2026-12-18T19:00:00Z")).toBe("00:30");
     expect(istDateTime("2026-12-18T19:00:00Z")).toBe("19 Dec, 00:30");
+  });
+});
+
+describe("buildTimeline", () => {
+  const rows = [
+    order("2026-12-06T05:00:00Z", { total: 40_000 }), // previous period, day 1
+    order("2026-12-12T05:00:00Z", { total: 60_000 }), // previous period, day 7
+    order("2026-12-13T05:00:00Z", { email: "a@example.test", total: 100_000 }), // day 1
+    order("2026-12-15T05:00:00Z", { email: "a@example.test", total: 50_000, paymentStatus: "unpaid" }), // day 3
+    order("2026-12-15T06:00:00Z", { status: "cancelled", total: 999_999 }),
+    order("2026-12-19T05:00:00Z", { email: "b@example.test", total: 30_000, state: "Kerala" }), // day 7
+  ];
+  const earlier = new Set(["b@example.test"]);
+  // the loader reads newest first
+  const frames = buildTimeline([...rows].reverse(), earlier, NOW, 7);
+
+  it("has one frame per day and its last frame equals the summary", () => {
+    const summary = summarizeInsights(rows, earlier, NOW, 7);
+    expect(frames.map((f) => f.day)).toEqual(summary.daily.map((d) => d.day));
+    const { day: _day, recent: _recent, ...last } = frames[6];
+    const { range: _range, from: _from, to: _to, daily: _daily, ...totals } = summary;
+    expect(last).toEqual(totals);
+  });
+
+  it("counts only orders placed up to that day, against as many days of the previous period", () => {
+    expect(frames[0].kpis.grossSales).toMatchObject({ value: 100_000, previous: 40_000 });
+    expect(frames[1].kpis.orders.value).toBe(1);
+    expect(frames[2].kpis.grossSales.value).toBe(150_000);
+    expect(frames[2].kpis.collectedShare).toBeCloseTo(100 / 150);
+    expect(frames[5].kpis.returningShare).toBe(0);
+    expect(frames[6].kpis).toMatchObject({ returningShare: 0.5, grossSales: { value: 180_000, previous: 100_000 } });
+  });
+
+  it("does not let a later day change an earlier frame", () => {
+    expect(frames[0].topProducts).toEqual([{ name: "Almonds", quantity: 1, sales: 100_000 }]);
+    expect(frames[0].hourly.reduce((a, b) => a + b, 0)).toBe(1);
+  });
+
+  it("lists the newest orders first, first names only", () => {
+    expect(frames[2].recent.map((r) => r.id)).toEqual([rows[4].id, rows[3].id, rows[2].id]);
+    expect(frames[2].recent[0].name).toBe("Test");
+  });
+});
+
+describe("summarizeCustomers", () => {
+  it("groups by e-mail without returning it, richest first, sales only", () => {
+    const rows = [
+      order("2026-12-14T05:00:00Z", { email: "A@example.test", customerName: "Asha", city: "Old", total: 100 }),
+      order("2026-12-18T05:00:00Z", { email: "a@example.test", customerName: "Asha", city: "New", total: 300, paymentStatus: "unpaid" }),
+      order("2026-12-18T06:00:00Z", { email: "a@example.test", status: "cancelled", total: 9_999 }),
+      order("2026-12-18T05:00:00Z", { email: "b@example.test", customerName: "Bala", total: 900, businessAccountId: "biz" }),
+      order("2026-12-01T05:00:00Z", { email: "c@example.test", total: 5_000 }),
+    ];
+    const list = summarizeCustomers(rows, new Set(["a@example.test"]), NOW, 7);
+    expect(list.map((c) => c.name)).toEqual(["Bala", "Asha"]);
+    expect(list[0]).toMatchObject({ wholesale: true, returning: false });
+    expect(list[1]).toMatchObject({ city: "New", orders: 2, spend: 400, unpaid: 300, returning: true, activity: [0, 100, 0, 0, 0, 300, 0] });
+    expect(JSON.stringify(list)).not.toContain("@example.test");
+  });
+});
+
+describe("chart helpers", () => {
+  it("groupDaily keeps the newest block complete and the total unchanged", () => {
+    const days = Array.from({ length: 9 }, (_, i) => ({ day: `2026-12-0${i + 1}`, sales: 1, orders: 2 }));
+    expect(groupDaily(days, 7)).toEqual([
+      { day: "2026-12-01", sales: 2, orders: 4 },
+      { day: "2026-12-03", sales: 7, orders: 14 },
+    ]);
+    expect(groupDaily(days, 1)).toEqual(days);
+    expect(groupDaily([], 7)).toEqual([]);
+  });
+
+  it("curveY meets the points and stays on the drawn curve between them", () => {
+    const pts: [number, number][] = [[0, 10], [10, 30], [20, 0]];
+    expect(smoothPath(pts)).toBe("M0,10 C5,10 5,30 10,30 C15,30 15,0 20,0");
+    expect([0, 1, 2].map((i) => curveY(pts, i))).toEqual([10, 30, 0]);
+    expect(curveY(pts, 0.5)).toBeCloseTo(20, 3);
+    expect(curveY(pts, 9)).toBe(0);
+    expect(curveY([], 1)).toBe(0);
   });
 });
